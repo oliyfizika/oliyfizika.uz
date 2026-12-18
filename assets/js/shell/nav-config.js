@@ -21,6 +21,7 @@ export const NAV_GROUPS = [
       { id: "simulyatsiyalar", label: "Simulyatsiyalar", icon: "flask", href: "simulations/simulations.html", match: ["simulations/"], protected: true },
       { id: "laboratoriyalar", label: "Virtual laboratoriyalar", icon: "beaker", href: "simulations/labs.html", match: ["simulations/labs.html", "simulations/lab-*"], protected: true },
       { id: "kutubxona", label: "Kutubxona", icon: "book", href: "kutubxona/kutubxona.html", match: ["kutubxona/"], protected: true },
+      { id: "yangiliklar", label: "Ta’lim yangiliklari", icon: "news", href: "yangiliklar/index.html", match: ["yangiliklar/"], protected: false },
     ],
   },
   {

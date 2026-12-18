@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ta’lim yangiliklari | OliyFizika.uz</title>
+<meta name="description" content="O‘zbekiston ta’lim tizimidagi eng muhim yangiliklar: kuniga ikki marta qisqa xulosa, asosiy faktlar va rasmiy manbalarga havolalar.">
+<script src="../assets/js/core/theme-boot.js"></script>
+<link rel="stylesheet" href="../assets/css/app.css">
+<link rel="stylesheet" href="../assets/css/catalog.css">
+<link rel="stylesheet" href="../assets/css/news.css">
+<script type="module" src="../assets/js/shell/app-shell.js"></script>
+<script type="module" src="../assets/js/news/news-page.js"></script>
+</head>
+<!--
+  Ta'lim yangiliklari. Ma'lumot: data/news.json (eng yangi xulosa birinchi).
+  Xulosalar kuniga 2 marta (08:47 va 18:47, Toshkent) avtomatik qo'shiladi.
+-->
+<body class="of-ui" data-shell-title="Ta’lim yangiliklari" data-shell-public="true">
+<div class="of-page of-container of-cat" id="newsPage">
+  <header class="of-cat-head">
+    <div>
+      <h1>Ta’lim yangiliklari</h1>
+      <p>O‘zbekiston ta’lim tizimidagi eng muhim yangiliklar: kuniga ikki marta qisqa xulosa, asosiy faktlar va manbalar.</p>
+    </div>
+  </header>
+
+  <ul class="of-chips" data-news-days role="group" aria-label="Sana bo‘yicha tanlash"></ul>
+
+  <section aria-live="polite">
+    <p class="of-cat-count" data-news-meta></p>
+    <div class="of-news-list" data-news-list aria-busy="true">
+      <div class="of-card of-card--pad"><span class="of-skeleton of-skeleton--title"></span><span class="of-skeleton of-skeleton--text"></span><span class="of-skeleton of-skeleton--text"></span></div>
+    </div>
+  </section>
+
+  <p class="of-news-note">Har bir raqam va sana rasmiy manbada yoki kamida ikki nashrda tekshiriladi. Asl hujjat uchun manba havolasini oching.</p>
+</div>
+</body>
+</html>

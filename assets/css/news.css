@@ -1,0 +1,21 @@
+/* Ta'lim yangiliklari sahifasi (yangiliklar/index.html) */
+.of-news-list { display: flex; flex-direction: column; gap: var(--of-space-8); margin-top: var(--of-space-4); }
+.of-news-digest { display: flex; flex-direction: column; gap: var(--of-space-4); }
+.of-news-digest__head { font-size: var(--of-text-lg); color: var(--of-text-2); }
+.of-news-item { display: flex; flex-direction: column; gap: var(--of-space-3); }
+.of-news-item__title { display: flex; gap: var(--of-space-3); align-items: flex-start; font-size: var(--of-text-lg); line-height: 1.35; }
+.of-news-item__num {
+  flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--of-primary-soft); color: var(--of-primary-text); font-size: var(--of-text-sm); font-weight: 700;
+}
+.of-news-item__summary { color: var(--of-text); line-height: 1.6; }
+.of-news-item__points { margin: 0; padding-left: 1.25rem; color: var(--of-text-2); line-height: 1.6; }
+.of-news-item__points li + li { margin-top: var(--of-space-1); }
+.of-news-item__simple {
+  margin: 0; padding: var(--of-space-3) var(--of-space-4); border-radius: var(--of-radius-md);
+  background: var(--of-success-soft); color: var(--of-text); line-height: 1.55;
+}
+.of-news-item__simple strong { color: var(--of-success-text); }
+.of-news-item__sources { font-size: var(--of-text-sm); color: var(--of-text-3); }
+.of-news-item__sources a { color: var(--of-primary-text); }
+.of-news-note { margin-top: var(--of-space-8); font-size: var(--of-text-sm); color: var(--of-text-3); }
