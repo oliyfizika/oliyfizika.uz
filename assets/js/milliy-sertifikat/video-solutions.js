@@ -158,6 +158,7 @@ onAuthStateChanged(auth, async (user) => {
       status.textContent = user ? "Bu bo‘lim uchun sizda ruxsat mavjud emas." : "Mock testlarni ko‘rish uchun tizimga kiring.";
       telegramLink.hidden = false;
       loginBtn.hidden = Boolean(user);
+      if (user) import("../payments/access-offer.js").then((m) => m.mountAccessOfferButton(telegramLink.parentElement, { grants: "mockTestsAccess" })).catch(() => {});
       return;
     }
     $("[data-access-box]").hidden = true;

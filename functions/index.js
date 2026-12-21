@@ -19,17 +19,24 @@
 
 "use strict";
 
+const crypto = require("node:crypto");
 const { onRequest } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
-const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { verifyInitData } = require("./telegram-init-data.js");
+const { createBot } = require("./telegram-bot.js");
+const { ACCESS_FLAGS } = require("./payments-core.js");
 
 initializeApp();
 
 const TELEGRAM_BOT_TOKEN = defineSecret("TELEGRAM_BOT_TOKEN");
+// To'lov boti tokeni: Mini App ochiladigan bot bilan bir xil bot bo'lsa — o'sha token, alohida bot bo'lsa — uning tokeni.
+const TELEGRAM_PAY_BOT_TOKEN = defineSecret("TELEGRAM_PAY_BOT_TOKEN");
+const TELEGRAM_WEBHOOK_SECRET = defineSecret("TELEGRAM_WEBHOOK_SECRET");
 
 const ALLOWED_ORIGINS = ["https://oliyfizika.uz", "https://www.oliyfizika.uz"];
 const MODES = new Set(["login", "create", "link"]);
@@ -145,6 +152,63 @@ exports.telegramAuth = onRequest(
     } catch (error) {
       logger.error("telegramAuth xatosi", error);
       return send(res, 500, { error: "internal" });
+    }
+  }
+);
+
+// ==========================================================================
+// telegramWebhook: to'lov boti (chek qabul qilish, owner tugmalari). setWebhook — functions/scripts/set-webhook.sh.
+// Telegram har so'rovda X-Telegram-Bot-Api-Secret-Token yuboradi; mos kelmasa — 401.
+// Telegram qayta-qayta urinmasligi uchun ichki xatoda ham 200 qaytariladi (xato jurnalga yoziladi).
+// ==========================================================================
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+exports.telegramWebhook = onRequest(
+  { region: "europe-west1", secrets: [TELEGRAM_PAY_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET], maxInstances: 5, memory: "256MiB" },
+  async (req, res) => {
+    if (req.method !== "POST") return send(res, 405, { error: "method-not-allowed" });
+    if (!safeEqual(req.get("X-Telegram-Bot-Api-Secret-Token") || "", TELEGRAM_WEBHOOK_SECRET.value())) {
+      return send(res, 401, { error: "bad-secret" });
+    }
+    try {
+      const bot = createBot({ db: getFirestore(), token: TELEGRAM_PAY_BOT_TOKEN.value(), logger });
+      await bot.handleUpdate(req.body);
+    } catch (error) {
+      logger.error("telegramWebhook xatosi", error);
+    }
+    res.status(200).send("ok");
+  }
+);
+
+// ==========================================================================
+// expireAccess: har kuni 03:00 (Toshkent) muddati tugagan ruxsatlarni o'chiradi.
+// Sayt va Rules'dagi hamma tekshiruvlar oddiy bool bayroqqa tayanadi (mockTestsAccess, attestationAccess) —
+// shu sabab ular o'zgarmaydi: muddat tugaganda funksiya bayroqni false qiladi va <bayroq>Until ni o'chiradi.
+// Muddatsiz ruxsatda <bayroq>Until maydoni yo'q — unga tegilmaydi.
+// ==========================================================================
+exports.expireAccess = onSchedule(
+  { region: "europe-west1", schedule: "every day 03:00", timeZone: "Asia/Tashkent", secrets: [TELEGRAM_PAY_BOT_TOKEN] },
+  async () => {
+    const db = getFirestore();
+    const bot = createBot({ db, token: TELEGRAM_PAY_BOT_TOKEN.value(), logger });
+    for (const flag of ACCESS_FLAGS) {
+      const snap = await db.collection("users").where(`${flag}Until`, "<=", Timestamp.now()).limit(400).get();
+      for (const doc of snap.docs) {
+        await doc.ref.update({ [flag]: false, [`${flag}Until`]: FieldValue.delete() });
+        const tgId = doc.get("telegramId");
+        if (Number.isSafeInteger(tgId)) {
+          await bot.api("sendMessage", {
+            chat_id: tgId, parse_mode: "HTML",
+            text: "Ruxsat muddatingiz tugadi. Davom ettirish uchun ilovada «Ruxsat olish» tugmasi orqali qayta to‘lov qiling.",
+            reply_markup: { inline_keyboard: [[{ text: "OliyFizika.uz ni ochish", web_app: { url: "https://oliyfizika.uz/" } }]] },
+          }).catch(() => {});
+        }
+        logger.info("Ruxsat muddati tugadi", { uid: doc.id, flag });
+      }
     }
   }
 );

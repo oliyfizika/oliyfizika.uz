@@ -41,3 +41,33 @@ Sayt Telegram bot ichida Mini App sifatida ochiladi (BotFather «Menu Button» �
    Ixtiyoriy: Bot Settings → Configure Mini App (profilda «Open» tugmasi) va `/newapp` (t.me/<bot>/<app> havolasi).
 
 Tekshirish: `curl -X POST https://europe-west1-oliy-fizika.cloudfunctions.net/telegramAuth -H 'Content-Type: application/json' -d '{"initData":"x"}'` → `401 {"error":"bad-hash"}`.
+
+---
+
+# To‘lov va muddatli ruxsat (bot orqali chek)
+
+**Oqim.** Mini App → «Ruxsat olish» oynasi (`assets/js/payments/access-offer.js`, mahsulotlar `paymentProducts`) →
+bot (`/start pay_<mahsulotId>`) rekvizitni yuboradi → foydalanuvchi chek rasmini yuboradi →
+`paymentRequests/{id}` (pending) yaratiladi va **owner**ga chek rasmi «✅ Ruxsat berish / ❌ Rad etish» tugmalari bilan boradi →
+owner tasdiqlasa, `users/{uid}` da `mockTestsAccess` (yoki `attestationAccess`) `true` bo‘ladi va `<bayroq>Until` (muddat) yoziladi.
+
+**Muddat.** Sayt va Rules’dagi hamma tekshiruvlar oddiy bool bayroqqa tayanadi, shuning uchun ular o‘zgarmadi.
+`expireAccess` (har kuni 03:00, Toshkent) muddati o‘tganlarda bayroqni `false` qiladi va `<bayroq>Until` ni o‘chiradi.
+`<bayroq>Until` yo‘q bo‘lsa — ruxsat muddatsiz (admin panelda qo‘lda berilgan ruxsatlar shunday). Admin panelda
+bayroq qo‘lda o‘zgartirilsa, muddat ham bekor bo‘ladi. Mavjud faol muddat tasdiqlashda **uzaytiriladi**.
+
+**Xavfsizlik.** Webhook faqat `X-Telegram-Bot-Api-Secret-Token` mos kelsa ishlaydi. Tugmani faqat `adminRole == "owner"`
+bo‘lgan va Telegram’i hisobiga bog‘langan foydalanuvchi bosa oladi. `paymentRequests`, `telegramSessions`, `telegramLinks`
+clientga yopiq; mahsulotlar/rekvizitlarni faqat `kirish-huquqlari` bo‘limi admini (owner) yozadi. Cheklar Telegram’da qoladi.
+
+## Sozlash (owner)
+1. Sirlar (token chatga yozilmaydi):
+   ```
+   firebase functions:secrets:set TELEGRAM_PAY_BOT_TOKEN --project oliy-fizika      # to‘lov botining tokeni
+   openssl rand -hex 24 | firebase functions:secrets:set TELEGRAM_WEBHOOK_SECRET --data-file - --project oliy-fizika
+   ```
+2. Avval **rules**, so‘ng funksiyalar (yangi nusxadan): `firebase deploy --only firestore:rules,functions --project oliy-fizika`
+3. Webhook (bir marta): `./functions/scripts/set-webhook.sh`.
+   **Diqqat:** webhook o‘rnatilgach, shu bot boshqa joyda (kompyuterdagi polling) ishlay olmaydi — eski funksiyali botga ulamang.
+4. Owner Mini App’ni **email bilan kirgan holda** bir marta ochadi (Telegram owner hisobiga bog‘lanadi; bot shu orqali tanib, chekni yuboradi).
+5. Admin → **To‘lovlar**: rekvizit (karta) va mahsulotlarni kiriting. Mahsulot: nom, narx, muddat (kun, 0 — muddatsiz), qaysi ruxsatni beradi.

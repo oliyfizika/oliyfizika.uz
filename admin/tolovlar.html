@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Admin: to‘lovlar va mahsulotlar">
+<title>To‘lovlar | Admin | OliyFizika.uz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script src="../assets/js/core/theme-boot.js"></script>
+<link rel="stylesheet" href="../assets/css/app.css">
+<link rel="stylesheet" href="../assets/css/admin.css">
+<script type="module" src="../assets/js/shell/app-shell.js"></script>
+<script type="module" src="../assets/js/admin/payments.js"></script>
+</head>
+<body class="of-ui" data-shell-mode="admin" data-shell-title="To‘lovlar">
+<!-- Frontend gate xavfsizlik EMAS: himoya firestore.rules (canManage('kirish-huquqlari')) da. -->
+<div class="of-page of-container of-admin" id="adminPage">
+  <div class="of-admin-gate" data-admin-gate role="status" aria-live="polite">
+    <div class="of-admin-gate__box"><span class="of-skeleton of-skeleton--circle of-admin-gate__sk"></span><p>Administrator huquqi tekshirilmoqda…</p></div>
+  </div>
+  <div class="of-admin-root" data-admin-root hidden>
+    <header class="of-admin-head">
+      <div><h1>To‘lovlar</h1><p class="of-muted">Mahsulotlar, to‘lov rekvizitlari va botga kelgan cheklar. Cheklarni Telegram’da tasdiqlaysiz: bot sizga chekni «Ruxsat berish / Rad etish» tugmalari bilan yuboradi.</p></div>
+    </header>
+
+    <section class="of-card of-admin-panel" aria-labelledby="settings-title">
+      <h2 id="settings-title">To‘lov rekvizitlari</h2>
+      <form data-settings-form novalidate>
+        <div class="of-field"><label class="of-label" for="cardNumber">Karta raqami</label>
+          <input class="of-input" id="cardNumber" maxlength="40" autocomplete="off" placeholder="8600 0000 0000 0000"></div>
+        <div class="of-field"><label class="of-label" for="cardHolder">Qabul qiluvchi</label>
+          <input class="of-input" id="cardHolder" maxlength="80" autocomplete="off" placeholder="Familiya Ism"></div>
+        <div class="of-field"><label class="of-label" for="payNote">Izoh (ixtiyoriy)</label>
+          <input class="of-input" id="payNote" maxlength="300" autocomplete="off" placeholder="Masalan: to‘lov izohiga hech narsa yozish shart emas"></div>
+        <div class="of-field"><label class="of-label" for="botUsername">To‘lov boti (@ belgisiz)</label>
+          <input class="of-input" id="botUsername" maxlength="32" autocomplete="off" placeholder="Oliy_fizikaBot">
+          <p class="of-muted">Mini App’dagi «Chekni botga yuborish» tugmasi shu botni ochadi.</p></div>
+        <div class="of-alert" data-settings-msg role="status" hidden></div>
+        <button type="submit" class="of-btn of-btn--primary">Saqlash</button>
+      </form>
+    </section>
+
+    <section class="of-card of-admin-panel" aria-labelledby="products-title">
+      <h2 id="products-title">Mahsulotlar</h2>
+      <p class="of-muted">Foydalanuvchi aynan nima uchun to‘layotgani shu yerdagi nom va tavsifdan ko‘rinadi.</p>
+      <ul class="of-admin-list" data-product-list aria-busy="true"></ul>
+      <div data-product-state></div>
+      <form data-product-form novalidate>
+        <h3 data-product-form-title>Yangi mahsulot</h3>
+        <div class="of-field"><label class="of-label" for="pTitle">Nomi</label>
+          <input class="of-input" id="pTitle" maxlength="120" autocomplete="off" placeholder="Milliy sertifikat — mock testlar (1 oy)"></div>
+        <div class="of-field"><label class="of-label" for="pDesc">Qisqa tavsif (ixtiyoriy)</label>
+          <input class="of-input" id="pDesc" maxlength="400" autocomplete="off" placeholder="Barcha interaktiv mock testlar va yechimlar"></div>
+        <div class="of-field"><label class="of-label" for="pPrice">Narx (so‘m)</label>
+          <input class="of-input" id="pPrice" type="number" min="0" step="1000" inputmode="numeric" placeholder="150000"></div>
+        <div class="of-field"><label class="of-label" for="pDays">Ruxsat muddati (kun, 0 — muddatsiz)</label>
+          <input class="of-input" id="pDays" type="number" min="0" max="3650" step="1" inputmode="numeric" value="30"></div>
+        <div class="of-field"><label class="of-label" for="pGrants">Nimaga ruxsat beradi</label>
+          <select class="of-input" id="pGrants">
+            <option value="mockTestsAccess">Milliy sertifikat — Mock Test Access</option>
+            <option value="attestationAccess">Attestatsiya — Fizika (4-kundan)</option>
+          </select></div>
+        <div class="of-field"><label class="of-label" for="pOrder">Tartib raqami</label>
+          <input class="of-input" id="pOrder" type="number" step="1" value="1" inputmode="numeric"></div>
+        <label class="of-check"><input type="checkbox" id="pActive" checked> Sotuvda (foydalanuvchilarga ko‘rinadi)</label>
+        <div class="of-alert" data-product-msg role="status" hidden></div>
+        <div class="of-admin-toolbar__actions">
+          <button type="submit" class="of-btn of-btn--primary" data-product-submit>Mahsulotni qo‘shish</button>
+          <button type="button" class="of-btn of-btn--ghost" data-product-cancel hidden>Bekor qilish</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="of-card of-admin-panel" aria-labelledby="requests-title">
+      <h2 id="requests-title">So‘nggi cheklar</h2>
+      <ul class="of-admin-list" data-request-list aria-busy="true"></ul>
+      <div data-request-state></div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

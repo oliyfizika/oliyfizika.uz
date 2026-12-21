@@ -62,6 +62,7 @@ export const ADMIN_NAV_GROUPS = [
       { id: "admin-mock-results", label: "Mock natijalari", icon: "certificate", href: "admin/mock-results.html", match: ["admin/mock-results.html"], protected: true, section: "milliy-sertifikat" },
       { id: "admin-ms-sessions", label: "Mock sessiyalar", icon: "trophy", href: "admin/milliy-sertifikat-sessiyalar.html", match: ["admin/milliy-sertifikat-sessiyalar.html"], protected: true, section: "milliy-sertifikat" },
       { id: "admin-access", label: "Access boshqaruvi", icon: "key", href: "admin/access.html", match: ["admin/access.html"], protected: true, section: "kirish-huquqlari" },
+      { id: "admin-payments", label: "To‘lovlar", icon: "certificate", href: "admin/tolovlar.html", match: ["admin/tolovlar.html"], protected: true, section: "kirish-huquqlari" },
       { id: "admin-attestatsiya-fizika", label: "Attestatsiya — Fizika", icon: "clipboard", href: "admin/attestatsiya-fizika.html", match: ["admin/attestatsiya-fizika.html"], protected: true, section: "attestatsiya-fizika" },
       { id: "admin-admins", label: "Adminlar", icon: "shield", href: "admin/admins.html", match: ["admin/admins.html"], protected: true, owner: true },
       { id: "admin-settings", label: "Sozlamalar", icon: "settings", href: "admin/settings.html", match: ["admin/settings.html"], protected: true },

@@ -217,9 +217,13 @@ service cloud.firestore {
     }
 
     // 'kirish-huquqlari' bo'limi admini (va owner): faqat pullik kontent bayroqlari (bool). role/adminSections — YO'Q.
+    // <bayroq>Until (to'lov muddati) ni admin faqat O'CHIRA oladi (qo'lda o'zgartirilganda muddat bekor bo'ladi);
+    // yozish — faqat Cloud Function (Admin SDK).
     function adminAccessUpdate(userId) {
       return canManage('kirish-huquqlari')
-        && changedKeys().hasOnly(['fullAccess', 'mockTestsAccess', 'attestationAccess'])
+        && changedKeys().hasOnly(['fullAccess', 'mockTestsAccess', 'attestationAccess', 'mockTestsAccessUntil', 'attestationAccessUntil'])
+        && (!('mockTestsAccessUntil' in changedKeys()) || !('mockTestsAccessUntil' in request.resource.data))
+        && (!('attestationAccessUntil' in changedKeys()) || !('attestationAccessUntil' in request.resource.data))
         && (!('fullAccess' in changedKeys()) || request.resource.data.fullAccess is bool)
         && (!('mockTestsAccess' in changedKeys()) || request.resource.data.mockTestsAccess is bool)
         && (!('attestationAccess' in changedKeys()) || request.resource.data.attestationAccess is bool);
@@ -272,6 +276,48 @@ service cloud.firestore {
 
     // Telegram Mini App: telegramId -> uid bog'lanishlari. Faqat Cloud Function (Admin SDK) yozadi/o'qiydi.
     match /telegramLinks/{telegramId} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------------- to'lovlar (Telegram bot orqali chek)
+    // Mahsulotlar va rekvizitlarni 'kirish-huquqlari' bo'limi admini (owner ham) boshqaradi; o'qish — kirgan foydalanuvchi.
+    // So'rovlar (paymentRequests) va chek kutish sessiyalari faqat Cloud Function (Admin SDK) yozadi.
+    function validProduct(d) {
+      return d.keys().hasOnly(['title', 'description', 'price', 'durationDays', 'grants', 'active', 'order', 'updatedAt'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && (!('description' in d) || (d.description is string && d.description.size() <= 400))
+        && d.price is number && d.price >= 0 && d.price <= 1000000000
+        && d.durationDays is int && d.durationDays >= 0 && d.durationDays <= 3650
+        && d.grants in ['mockTestsAccess', 'attestationAccess']
+        && d.active is bool
+        && (!('order' in d) || d.order is int)
+        && (!('updatedAt' in d) || d.updatedAt == request.time);
+    }
+
+    function validPaymentSettings(d) {
+      return d.keys().hasOnly(['cardNumber', 'cardHolder', 'note', 'botUsername', 'updatedAt'])
+        && okString(d, 'cardNumber', 40)
+        && okString(d, 'cardHolder', 80)
+        && okString(d, 'note', 300)
+        && (!('botUsername' in d) || (d.botUsername is string && d.botUsername.matches('[A-Za-z0-9_]{5,32}')))
+        && (!('updatedAt' in d) || d.updatedAt == request.time);
+    }
+
+    match /paymentProducts/{productId} {
+      allow read: if signedIn();
+      allow create, update: if canManage('kirish-huquqlari') && validProduct(request.resource.data);
+      allow delete: if canManage('kirish-huquqlari');
+    }
+    match /paymentSettings/{settingsId} {
+      allow read: if signedIn();
+      allow create, update: if settingsId == 'main' && canManage('kirish-huquqlari') && validPaymentSettings(request.resource.data);
+      allow delete: if false;
+    }
+    match /paymentRequests/{requestId} {
+      allow read: if canManage('kirish-huquqlari');
+      allow write: if false;
+    }
+    match /telegramSessions/{telegramId} {
       allow read, write: if false;
     }
 
