@@ -28,6 +28,8 @@ export const NAV_GROUPS = [
     label: "Foydalanuvchi",
     items: [
       { id: "natijalar", label: "Mening natijalarim", icon: "chart", href: "dashboard/natijalar.html", match: ["dashboard/natijalar.html"], protected: true },
+      // «Ruxsat olish» — sahifa emas, oyna ochadi (assets/js/payments/access-offer.js); mahsulotlar admin panelda.
+      { id: "ruxsat", label: "Ruxsat olish", icon: "key", href: "#ruxsat", match: [], protected: false, action: "access-offer" },
     ],
   },
   {

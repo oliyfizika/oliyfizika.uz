@@ -229,6 +229,7 @@ function buildSidebar(active) {
         ${group.items.map((item) => `
           <li>
             <a class="of-nav-link" href="${url(item.href)}" data-nav-id="${item.id}" data-label="${item.label}"
+               ${item.action ? `data-action="${item.action}"` : ""}
                ${item.protected && !item.publicLanding ? 'data-of-protected="true"' : ""}
                ${active?.id === item.id ? 'aria-current="page"' : ""}>
               ${icon(item.icon)}
@@ -272,6 +273,13 @@ function bindSidebar(sidebar, backdrop) {
 
   // Mehmon: himoyalangan bo'limga bosganda — kirish modali
   sidebar.addEventListener("click", (event) => {
+    const action = event.target.closest("a[data-action='access-offer']");
+    if (action) {
+      event.preventDefault();
+      closeDrawer();
+      import("../payments/access-offer.js").then((m) => m.openAccessOffer({})).catch(() => {});
+      return;
+    }
     const link = event.target.closest("a[data-of-protected='true']");
     if (link && !isSignedIn()) {
       event.preventDefault();
