@@ -182,8 +182,11 @@ export const ACCESS_LABEL = { role: "Administrator", fullAccess: "Full Access", 
 export async function updateAccess(fb, uid, field, value, { state, target = {} } = {}) {
   if (!ACCESS_FIELDS.includes(field)) throw new Error(`Ruxsat etilmagan maydon: ${field}`);
   if (typeof value !== "boolean") throw new Error("Qiymat true/false bo‘lishi kerak");
-  const { doc, updateDoc } = fb.fsSdk;
-  await updateDoc(doc(fb.db, "users", uid), { [field]: value });
+  const { doc, updateDoc, deleteField } = fb.fsSdk;
+  // To'lov muddati (<bayroq>Until) bor bo'lsa — qo'lda o'zgartirilganda bekor qilinadi (aks holda avtomatik o'chirish uni qayta o'chirib yuborishi mumkin).
+  const patch = { [field]: value };
+  if (field !== "fullAccess") patch[`${field}Until`] = deleteField();
+  await updateDoc(doc(fb.db, "users", uid), patch);
   if (state) {
     const who = target.name || target.email || uid;
     await logAdminAction(fb, state, {

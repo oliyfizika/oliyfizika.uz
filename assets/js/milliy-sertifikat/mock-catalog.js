@@ -147,9 +147,11 @@ function setupSearch() {
   else document.addEventListener("of:shell-ready", apply, { once: true });
 }
 
-function showError(text) {
+function showError(text, { offer = false } = {}) {
   const list = $("[data-mock-list]");
-  list.outerHTML = `<div class="of-alert of-alert--error" role="alert">${icon("alert")}<span>${esc(text)}</span></div>`;
+  list.outerHTML = `<div class="of-alert of-alert--error" role="alert">${icon("alert")}<span>${esc(text)}</span><span data-offer-slot></span></div>`;
+  // «Ruxsat yo'q» holatida — to'lov oynasi tugmasi (ruxsat tekshiruvining o'zi o'zgarmaydi).
+  if (offer) import("../payments/access-offer.js").then((m) => m.mountAccessOfferButton($("[data-offer-slot]"), { grants: "mockTestsAccess" })).catch(() => {});
 }
 
 async function init() {
@@ -166,7 +168,7 @@ async function init() {
     hint.textContent = t("ms.cat.hintLogin", "Testni boshlash uchun saytdagi akkauntingiz bilan kiring — ism va familiya profilingizdan olinadi.");
     hint.hidden = false;
   } else {
-    showError(access.reason === "access" ? t("ms.cat.noAccess", "Bu bo‘lim uchun sizda ruxsat mavjud emas.") : t("ms.cat.accessFail", "Ruxsatni tekshirib bo‘lmadi. Sahifani yangilang."));
+    showError(access.reason === "access" ? t("ms.cat.noAccess", "Bu bo‘lim uchun sizda ruxsat mavjud emas.") : t("ms.cat.accessFail", "Ruxsatni tekshirib bo‘lmadi. Sahifani yangilang."), { offer: access.reason === "access" });
     return;
   }
 
