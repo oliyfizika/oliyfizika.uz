@@ -169,6 +169,13 @@ function mount() {
   // Google redirect (mobil) orqali qaytgan bo'lsa — profilni ta'minlash
   import("../auth/auth-service.js").then((m) => m.completeGoogleRedirect()).catch((e) => console.warn("[shell] Google redirect:", e?.code || e));
 
+  // Telegram Mini App ichida ochilgan bo'lsa — Telegram rejimi (oddiy brauzerda hech narsa yuklanmaydi)
+  let inTelegram = /tgWebApp/.test(location.hash);
+  try { inTelegram ||= sessionStorage.getItem("oliyfizika:tg") === "1"; } catch { /* ignore */ }
+  if (inTelegram) {
+    import("../telegram/mini-app.js").then((m) => m.initTelegramMiniApp()).catch((e) => console.warn("[shell] telegram:", e));
+  }
+
   // Simulyatsiya/laboratoriya sahifalari: sahnaga «To‘liq ekran» tugmasi
   if (document.body.classList.contains("of-sim-page")) {
     import("../simulations/sim-fullscreen.js").catch((e) => console.warn("[shell] fullscreen:", e));

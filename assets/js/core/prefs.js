@@ -25,8 +25,17 @@ export function writePref(key, value) {
 const THEME_KEY = "theme";
 const media = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
 
+// Telegram Mini App ichida foydalanuvchi tema tanlamagan bo'lsa — Telegram rejimi (telegram/mini-app.js yozadi).
+function defaultTheme() {
+  try {
+    const tg = sessionStorage.getItem("oliyfizika:tgScheme");
+    if (tg === "dark" || tg === "light") return tg;
+  } catch { /* ignore */ }
+  return "light";
+}
+
 export function getThemePref() {
-  const value = readPref(THEME_KEY, "light");
+  const value = readPref(THEME_KEY, defaultTheme());
   return ["light", "dark", "system"].includes(value) ? value : "light";
 }
 

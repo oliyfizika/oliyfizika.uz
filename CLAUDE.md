@@ -24,4 +24,5 @@ Aloqa: Telegram @oliyfizika_uz, email oliyfizika@gmail.com. Saytda hech qayerda 
 - `milliy-sertifikat/` — modulli JSON mock testlar.
 - `dtm-variantlari/` — DTM fizika variantlari bazasi (`data/baza.json`, 1773 savol, rasmlar `rasmlar/`): har urinishda bo‘limlar bo‘yicha tasodifiy 25 ta savol, 2 balldan — 50 ball. Kod: `assets/js/dtm/`.
 - `attestatsiya/` — Fizika: admin e’lon qiladigan kunlik testlar (1–3-kun bepul, 4+ `attestationAccess`).
+- Telegram Mini App: `assets/js/telegram/mini-app.js` + Cloud Function `functions/` (`telegramAuth`). Batafsil: [`docs/telegram-mini-app.md`](docs/telegram-mini-app.md).
 - `simulations/` — simulyatsiyalar va virtual laboratoriyalar. **Batafsil: [`simulations/CLAUDE.md`](simulations/CLAUDE.md).**

@@ -4,3 +4,8 @@
 /attestatsiya/fizika/ATT_EST solutions/
 /_private/
 __pycache__/
+
+# Cloud Functions
+functions/node_modules/
+functions/.secret.local
+functions/.env*

@@ -10,7 +10,12 @@
       return fallback;
     }
   }
-  var pref = read("theme", "light");
+  var fallback = "light";
+  try {
+    var tg = sessionStorage.getItem("oliyfizika:tgScheme"); // Telegram Mini App rejimi
+    if (tg === "dark" || tg === "light") fallback = tg;
+  } catch (e) {}
+  var pref = read("theme", fallback);
   var dark = pref === "dark" || (pref === "system" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
   root.setAttribute("data-theme", dark ? "dark" : "light");
   var lang = read("lang", "uz");
