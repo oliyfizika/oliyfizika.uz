@@ -58,7 +58,24 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     await say(chatId,
       "Assalomu alaykum! <b>OliyFizika.uz</b> — fizika bo‘yicha darslar, testlar va milliy sertifikatga tayyorgarlik.\n\n" +
       "Saytni Telegram ichida ochish uchun pastdagi tugmani bosing.",
-      { reply_markup: openAppMarkup() });
+      { reply_markup: { inline_keyboard: [
+        ...openAppMarkup().inline_keyboard,
+        [{ text: "Ruxsat olish (to‘lov)", callback_data: "pl" }],
+      ] } });
+  }
+
+  // «Ruxsat olish»: faol mahsulotlar ro'yxati (tugmalar) — /pay buyrug'i va BotFather menyusi uchun
+  async function onPayList(chatId) {
+    const snap = await db.collection("paymentProducts").where("active", "==", true).get();
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.order || 0) - (b.order || 0)).slice(0, 10);
+    if (!items.length) return say(chatId, `Hozircha sotuvda mahsulot yo‘q. Savol bo‘lsa ${SUPPORT} ga yozing.`, { reply_markup: openAppMarkup() });
+    await say(chatId, "<b>Ruxsat olish.</b> Nima uchun to‘lamoqchi ekaningizni tanlang:", {
+      reply_markup: { inline_keyboard: items.map((p) => [{
+        text: `${p.title} — ${formatPrice(p.price)}, ${durationText(p.durationDays)}`.slice(0, 60),
+        callback_data: `pp:${p.id}`,
+      }]) },
+    });
   }
 
   async function onPayStart(from, chatId, productId) {
@@ -223,6 +240,15 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
 
   async function onCallback(cb) {
     const answer = (text, alert = false) => safe(api("answerCallbackQuery", { callback_query_id: cb.id, text, show_alert: alert }), "callback javobi");
+    if (cb.data === "pl") {
+      await answer("");
+      return onPayList(cb.message?.chat?.id || cb.from.id);
+    }
+    const pick = String(cb.data || "").match(/^pp:([A-Za-z0-9]{6,40})$/);
+    if (pick) {
+      await answer("");
+      return onPayStart(cb.from, cb.message?.chat?.id || cb.from.id, pick[1]);
+    }
     const m = String(cb.data || "").match(/^(ap|rj):([A-Za-z0-9]{10,40})$/);
     if (!m) return answer("Noma’lum amal.");
     const owner = await ownerUid(cb.from.id);
@@ -265,6 +291,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     const chatId = m.chat.id;
     if (typeof m.text === "string") {
       const { command, arg } = parseCommand(m.text);
+      if (command === "/pay") return onPayList(chatId);
       if (command === "/id") return say(chatId, `Sizning Telegram ID: <code>${m.from.id}</code>`);
       if (command === "/start") {
         const productId = parsePayArg(arg);

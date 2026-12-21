@@ -86,3 +86,14 @@ test("ulanmagan foydalanuvchi ilovaga yo'naltiriladi; sessiyasiz chek qabul qili
   assert.match(calls.at(-1).text, /Avval ilovada/);
   assert.equal([...db._store.keys()].some((k) => k.startsWith("paymentRequests/")), false);
 });
+
+test("/pay mahsulotlar tugmasini beradi, tugma bosilsa rekvizit keladi", async () => {
+  const { bot, calls } = await setup();
+  await bot.handleUpdate(msg(USER_TG, { text: "/pay" }));
+  const list = calls.at(-1);
+  const btn = list.reply_markup.inline_keyboard[0][0];
+  assert.match(btn.text, /Mock testlar/);
+  assert.equal(btn.callback_data, "pp:prod123456");
+  await bot.handleUpdate({ callback_query: { id: "c1", data: btn.callback_data, from: { id: USER_TG }, message: { chat: { id: USER_TG } } } });
+  assert.match(calls.at(-1).text, /8600 1234 5678 9012/);
+});
