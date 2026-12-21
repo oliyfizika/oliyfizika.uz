@@ -1,0 +1,14 @@
+{
+  "name": "oliyfizika-functions",
+  "private": true,
+  "description": "OliyFizika.uz — Firebase Cloud Functions (Telegram Mini App orqali kirish)",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.1.0"
+  }
+}

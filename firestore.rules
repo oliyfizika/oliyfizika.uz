@@ -270,6 +270,11 @@ service cloud.firestore {
       }
     }
 
+    // Telegram Mini App: telegramId -> uid bog'lanishlari. Faqat Cloud Function (Admin SDK) yozadi/o'qiydi.
+    match /telegramLinks/{telegramId} {
+      allow read, write: if false;
+    }
+
     function validGameSet(d, setId) {
       return d.keys().hasOnly(['id', 'kind', 'title', 'topics', 'items', 'createdAt', 'updatedAt'])
         && d.id == setId

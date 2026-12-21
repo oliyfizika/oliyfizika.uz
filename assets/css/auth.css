@@ -110,3 +110,7 @@
   .of-pw-rules { grid-template-columns: 1fr; }
   .of-auth-page__card { padding: 26px 18px; }
 }
+
+/* Telegram Mini App: Google oynasi Telegram ichida ishlamaydi — tugma yashiriladi */
+.of-tg .of-google-btn,
+.of-tg .of-auth__divider { display: none; }
