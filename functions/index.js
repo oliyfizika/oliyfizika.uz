@@ -171,11 +171,11 @@ exports.telegramWebhook = onRequest(
   { region: "europe-west1", secrets: [TELEGRAM_PAY_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET], maxInstances: 5, memory: "256MiB" },
   async (req, res) => {
     if (req.method !== "POST") return send(res, 405, { error: "method-not-allowed" });
-    if (!safeEqual(req.get("X-Telegram-Bot-Api-Secret-Token") || "", TELEGRAM_WEBHOOK_SECRET.value())) {
+    if (!safeEqual(req.get("X-Telegram-Bot-Api-Secret-Token") || "", TELEGRAM_WEBHOOK_SECRET.value().trim())) {
       return send(res, 401, { error: "bad-secret" });
     }
     try {
-      const bot = createBot({ db: getFirestore(), token: TELEGRAM_PAY_BOT_TOKEN.value(), logger });
+      const bot = createBot({ db: getFirestore(), token: TELEGRAM_PAY_BOT_TOKEN.value().trim(), logger });
       await bot.handleUpdate(req.body);
     } catch (error) {
       logger.error("telegramWebhook xatosi", error);
@@ -194,7 +194,7 @@ exports.expireAccess = onSchedule(
   { region: "europe-west1", schedule: "every day 03:00", timeZone: "Asia/Tashkent", secrets: [TELEGRAM_PAY_BOT_TOKEN] },
   async () => {
     const db = getFirestore();
-    const bot = createBot({ db, token: TELEGRAM_PAY_BOT_TOKEN.value(), logger });
+    const bot = createBot({ db, token: TELEGRAM_PAY_BOT_TOKEN.value().trim(), logger });
     for (const flag of ACCESS_FLAGS) {
       const snap = await db.collection("users").where(`${flag}Until`, "<=", Timestamp.now()).limit(400).get();
       for (const doc of snap.docs) {
