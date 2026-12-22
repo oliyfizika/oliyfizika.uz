@@ -103,7 +103,8 @@ test("Milliy sertifikat tugmasi: /start va /milliy bo'lim sahifasini ilovada och
   await bot.handleUpdate(msg(USER_TG, { text: "/start" }));
   await bot.handleUpdate(msg(USER_TG, { text: "/milliy" }));
   const url = "https://oliyfizika.uz/milliy-sertifikat/milliy-sertifikat.html";
-  const [welcome, milliy] = calls.map((c) => c.reply_markup.inline_keyboard);
+  assert.equal(calls[0].reply_markup.keyboard.flat().length, 4);
+  const [welcome, milliy] = calls.slice(1).map((c) => c.reply_markup.inline_keyboard);
   assert.equal(welcome[0][0].web_app.url, url);
   assert.equal(welcome[1][0].web_app.url, "https://oliyfizika.uz/");
   assert.equal(welcome[2][0].callback_data, "pl");

@@ -147,6 +147,20 @@ for (const theme of ["light", "dark"]) {
   await ctx.close();
 }
 
+// Bot xabaridan test sahifasi to'g'ridan-to'g'ri ochilganda: kirish + bir marta qayta yuklash («Saytga kiring» da qolib ketmaydi)
+{
+  const { ctx, page, calls, errors } = await open({ width: 390, answer: () => [200, { status: "ok", token: "google1", uid: "google1" }] });
+  let loads = 0;
+  page.on("load", () => { loads += 1; });
+  await page.goto(`${B}milliy-sertifikat/mock-testlar/test.html?id=mock-test-1&session=s1#tgWebAppData=x&tgWebAppVersion=8.0&tgWebAppPlatform=ios`);
+  for (let i = 0; i < 80 && loads < 2; i++) await page.waitForTimeout(100);
+  await page.waitForTimeout(1500);
+  const text = await page.textContent("main.shell");
+  ok("test sahifasi: kirgach bir marta qayta yuklanadi", loads === 2 && calls.length === 1, `loads=${loads} calls=${calls.length}`);
+  ok("test sahifasi: «Saytga kiring» qolmaydi, manzil saqlanadi", !/Saytga kiring/.test(text) && page.url().includes("session=s1") && !errors.length, errors.join("; "));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(failed ? `${failed} ta xato` : "Hammasi o'tdi");
 process.exit(failed ? 1 : 0);
