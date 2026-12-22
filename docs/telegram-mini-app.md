@@ -82,4 +82,5 @@ clientga yopiq; mahsulotlar/rekvizitlarni faqat `kirish-huquqlari` bo‘limi adm
 
 ## Bot ma’lumotlari
 Tavsif («What can this bot do?»), profildagi qisqa ma’lumot va buyruqlar menyusi: `./functions/scripts/set-bot-info.sh`.
+`/start` xabaridagi «Milliy sertifikat testlari» tugmasi va `/milliy` buyrug‘i `milliy-sertifikat/milliy-sertifikat.html` ni ilovada ochadi (`functions/telegram-bot.js`, `MS_URL`).
 Matnlar shu faylda tahrirlanadi, so‘ng skript qayta ishga tushiriladi. Rasm faqat BotFather’da (`/setuserpic`) almashadi.

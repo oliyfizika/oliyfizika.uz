@@ -97,3 +97,16 @@ test("/pay mahsulotlar tugmasini beradi, tugma bosilsa rekvizit keladi", async (
   await bot.handleUpdate({ callback_query: { id: "c1", data: btn.callback_data, from: { id: USER_TG }, message: { chat: { id: USER_TG } } } });
   assert.match(calls.at(-1).text, /8600 1234 5678 9012/);
 });
+
+test("Milliy sertifikat tugmasi: /start va /milliy bo'lim sahifasini ilovada ochadi", async () => {
+  const { bot, calls } = await setup();
+  await bot.handleUpdate(msg(USER_TG, { text: "/start" }));
+  await bot.handleUpdate(msg(USER_TG, { text: "/milliy" }));
+  const url = "https://oliyfizika.uz/milliy-sertifikat/milliy-sertifikat.html";
+  const [welcome, milliy] = calls.map((c) => c.reply_markup.inline_keyboard);
+  assert.equal(welcome[0][0].web_app.url, url);
+  assert.equal(welcome[1][0].web_app.url, "https://oliyfizika.uz/");
+  assert.equal(welcome[2][0].callback_data, "pl");
+  assert.deepEqual([welcome[0][0].style, welcome[1][0].style], ["success", "primary"]);
+  assert.equal(milliy[0][0].web_app.url, url);
+});

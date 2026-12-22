@@ -2,6 +2,7 @@
 // To'lov boti: Mini App'dan kelgan foydalanuvchi chekni botga yuboradi, owner Telegram'ning
 // o'zida «Ruxsat berish / Rad etish» tugmasini bosadi, ruxsat muddat bilan ochiladi.
 //
+//   /milliy                  — Milliy sertifikat testlari sahifasini ilovada ochadigan tugma (/start xabarida ham bor)
 //   /start pay_<mahsulotId>  — mahsulot tanlanadi, rekvizit yuboriladi, chek kutiladi
 //   /start link_<kod>        — saytdagi (Google yoki email) hisobni shu Telegram'ga ulash, tugma bilan tasdiqlanadi
 //   chek (rasm yoki PDF)     — paymentRequests/{id} (pending) + owner'ga tugmalar bilan xabar
@@ -24,6 +25,7 @@ const {
 const { isTelegramUid, parseLinkArg, maskEmail, findLinkCode, linkTelegram } = require("./telegram-link.js");
 
 const SITE_URL = "https://oliyfizika.uz/";
+const MS_URL = `${SITE_URL}milliy-sertifikat/milliy-sertifikat.html`;
 const DEFAULT_BOT = "Oliy_fizikaBot";
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PENDING_PER_USER = 3;
@@ -47,7 +49,10 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     try { return await promise; } catch (error) { logger.warn(`[bot] ${label}:`, error.message); return null; }
   }
 
-  const openAppMarkup = (text = "OliyFizika.uz ni ochish") => ({ inline_keyboard: [[{ text, web_app: { url: SITE_URL } }]] });
+  // Tugma rangi (Bot API `style`): success — yashil, primary — ko‘k, danger — qizil. Eski ilovalarda oddiy ko‘rinadi.
+  const openAppMarkup = (text = "OliyFizika.uz ni ochish") => ({ inline_keyboard: [[{ text, style: "primary", web_app: { url: SITE_URL } }]] });
+  // Milliy sertifikat bo‘limi (3 ta tugmali sahifa) to‘g‘ridan-to‘g‘ri ochiladi
+  const msRow = [{ text: "🏅 Milliy sertifikat testlari", style: "success", web_app: { url: MS_URL } }];
   const say = (chatId, text, extra = {}) => api("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra });
 
   async function settings() {
@@ -59,11 +64,18 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
   async function onWelcome(chatId) {
     await say(chatId,
       "Assalomu alaykum! <b>OliyFizika.uz</b> — fizika bo‘yicha darslar, testlar va milliy sertifikatga tayyorgarlik.\n\n" +
-      "Saytni Telegram ichida ochish uchun pastdagi tugmani bosing.",
+      "Testlar va sayt shu yerning o‘zida, Telegram ichida ochiladi. Kerakli tugmani bosing.",
       { reply_markup: { inline_keyboard: [
+        msRow,
         ...openAppMarkup().inline_keyboard,
         [{ text: "Ruxsat olish (to‘lov)", callback_data: "pl" }],
       ] } });
+  }
+
+  async function onMilliy(chatId) {
+    await say(chatId,
+      "<b>Milliy sertifikat</b>: haqiqiy imtihon savollari, mutaxassislar tayyorlagan testlar va video yechimlar.",
+      { reply_markup: { inline_keyboard: [msRow] } });
   }
 
   // ------------------------------------------------------------ hisobni ulash
@@ -85,7 +97,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     await say(chatId,
       `Telegram’ingiz shu hisobga ulansinmi?\n<b>${who}</b>${note}\n\nBu so‘rovni saytda o‘zingiz boshlagan bo‘lsangizgina tasdiqlang.`,
       { reply_markup: { inline_keyboard: [[
-        { text: "✅ Ha, ulash", callback_data: `lk:${code}` },
+        { text: "✅ Ha, ulash", style: "success", callback_data: `lk:${code}` },
         { text: "Bekor qilish", callback_data: "lx" },
       ]] } });
   }
@@ -123,6 +135,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     await say(chatId, "<b>Ruxsat olish.</b> Nima uchun to‘lamoqchi ekaningizni tanlang:", {
       reply_markup: { inline_keyboard: items.map((p) => [{
         text: `${p.title} — ${formatPrice(p.price)}, ${durationText(p.durationDays)}`.slice(0, 60),
+        style: "success",
         callback_data: `pp:${p.id}`,
       }]) },
     });
@@ -232,8 +245,8 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
         caption: adminCaption(req),
         parse_mode: "HTML",
         reply_markup: { inline_keyboard: [[
-          { text: "✅ Ruxsat berish", callback_data: `ap:${ref.id}` },
-          { text: "❌ Rad etish", callback_data: `rj:${ref.id}` },
+          { text: "✅ Ruxsat berish", style: "success", callback_data: `ap:${ref.id}` },
+          { text: "❌ Rad etish", style: "danger", callback_data: `rj:${ref.id}` },
         ]] },
       }), "admin xabari");
       if (sent) adminMessages.push({ chatId: admin.telegramId, messageId: sent.message_id });
@@ -355,6 +368,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     if (typeof m.text === "string") {
       const { command, arg } = parseCommand(m.text);
       if (command === "/pay") return onPayList(chatId);
+      if (command === "/milliy") return onMilliy(chatId);
       if (command === "/id") return say(chatId, `Sizning Telegram ID: <code>${m.from.id}</code>`);
       if (command === "/start") {
         if (arg.startsWith("link_")) return onLinkStart(m.from, chatId, parseLinkArg(arg));

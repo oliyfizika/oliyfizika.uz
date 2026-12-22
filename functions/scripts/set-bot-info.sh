@@ -22,7 +22,7 @@ Savollar uchun: @oliyfizika_uz'
 # Bot profilida va havola ulashilganda ko'rinadi (120 belgigacha)
 SHORT='Fizika: milliy sertifikat, DTM va attestatsiya testlari, simulyatsiyalar. Sayt: oliyfizika.uz. Aloqa: @oliyfizika_uz'
 
-COMMANDS='[{"command":"start","description":"Bosh menyu va ilovani ochish"},{"command":"pay","description":"Ruxsat olish (to‘lov)"},{"command":"id","description":"Telegram ID raqamim"}]'
+COMMANDS='[{"command":"start","description":"Bosh menyu va ilovani ochish"},{"command":"milliy","description":"Milliy sertifikat testlari"},{"command":"pay","description":"Ruxsat olish (to‘lov)"},{"command":"id","description":"Telegram ID raqamim"}]'
 
 TOKEN="$(firebase functions:secrets:access TELEGRAM_PAY_BOT_TOKEN --project "$PROJECT")"
 API="https://api.telegram.org/bot${TOKEN}"
