@@ -19,7 +19,7 @@ const checks = [];
 const ok = (name, cond, detail = "") => { checks.push({ name, pass: Boolean(cond), detail }); console.log(`${cond ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`); };
 const post = async (p, body) => (await fetch(B + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
 const J = (x) => JSON.stringify(x);
-const TITLES = [15, 14, 13, 10, 9].map((n) => `Fizika Mock Test №${n}`);
+const TITLES = ["Haqiqiy imtihon №9", "Haqiqiy imtihon №10", ...[13, 10, 9].map((n) => `Fizika Mock Test №${n}`)];
 const HREFS = [15, 14, 13, 10, 9].map((n) => `milliy-sertifikat/mock-testlar/test.html?id=mock-test-${n}`);
 const ALL_PATH = "milliy-sertifikat/mock-testlar/index.html";
 const T0 = new Date("2026-10-07T06:00:00Z");

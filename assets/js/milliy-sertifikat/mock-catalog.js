@@ -21,7 +21,7 @@ import { fetchOverlay, applyOverlay } from "../../../milliy-sertifikat/mock-test
 import { t } from "../core/i18n.js";
 import * as ss from "../../../milliy-sertifikat/mock-testlar/js/session-service.js";
 import { listImportedTests } from "../../../milliy-sertifikat/mock-testlar/js/remote-test.js";
-import { testKind, examDate } from "../../../milliy-sertifikat/mock-testlar/js/test-kind.js";
+import { testKind, examDate, numberExams } from "../../../milliy-sertifikat/mock-testlar/js/test-kind.js";
 
 const BASE = new URL("../../../milliy-sertifikat/mock-testlar/", import.meta.url);
 const resolve = (p) => new URL(p, BASE).href;
@@ -104,12 +104,14 @@ function card(test) {
   const locked = Boolean(state.uid) && !state.hasAccess && !saved?.submitted && !state.myAttempts.some((a) => a.testId === test.id);
   const tone = st?.tone || (st?.kind === "done" ? "green" : st?.kind === "progress" ? "blue" : st?.kind === "closed" ? "gray" : "orange");
   const title = titleOf(test);
-  const search = [title, test.title, `mock test ${test.number}`, test.number, test.sourceVariant, test.subtitle].join(" ");
+  const numLabel = test.exam ? (test.no ? t("ms.exam.num", `Haqiqiy imtihon №${test.no}`, { n: test.no }) : t("ms.exam.noNum", "Haqiqiy imtihon"))
+    : t("ms.card.num", `Mock test №${test.number}`, { n: test.number });
+  const search = [title, numLabel, ...(test.exam ? [] : [test.title, `mock test ${test.number}`, test.number]), test.sourceVariant, test.subtitle].join(" ");
   return `
     <li data-search-text="${esc(search)}">
       <article class="of-card of-mock" aria-labelledby="mock-${esc(test.id)}">
         <div class="of-mock__top">
-          <span class="of-mock__num">${esc(t("ms.card.num", `Mock test №${test.number}`, { n: test.number }))}</span>
+          <span class="of-mock__num">${esc(numLabel)}</span>
           ${st ? `<span class="of-badge of-badge--${tone}">${esc(st.label)}</span>` : ""}
         </div>
         <h3 class="of-mock__title" id="mock-${esc(test.id)}">${esc(title)}</h3>
@@ -248,10 +250,16 @@ async function init() {
     }));
     results.filter((r) => r.status === "rejected").forEach((r) => console.error("Test yuklanmadi:", r.reason));
     state.tests = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
-    const imported = await listImportedTests();
+    // Raqamlash uchun draft testlar ham kerak; ro'yxatga esa faqat draft bo'lmaganlari chiqadi.
+    let numbered = true;
+    const imported = await listImportedTests({ includeDrafts: true, strict: true }).catch((e) => {
+      console.warn("[ms] import qilingan testlar:", e?.code || e);
+      numbered = false;
+      return [];
+    });
     imported.forEach((m) => {
       const t = { id: m.id, number: m.number, title: m.title, sourceVariant: m.sourceVariant || null, subtitle: m.subtitle || "", durationMinutes: m.durationMinutes,
-        questionCount: m.questionCount, mcqCount: m.mcqCount, itemCount: m.itemCount, imported: true, kind: testKind(m) };
+        questionCount: m.questionCount, mcqCount: m.mcqCount, itemCount: m.itemCount, imported: true, draft: m.draft === true, kind: testKind(m) };
       const i = state.tests.findIndex((x) => x.id === m.id);
       if (i >= 0) state.tests[i] = { ...t, kind: state.tests[i].kind, hidden: state.tests[i].hidden }; else state.tests.push(t);
     });
@@ -265,16 +273,17 @@ async function init() {
     state.sessions = sessions;
     state.myAttempts = mine;
     state.tests.forEach((x) => { x.exam = x.kind === "real" ? x.exam || examDate(x.sourceVariant) : null; });
-    state.tests = state.tests.filter((x) => !x.hidden || sessionInfo(x) || attemptStatus(x));
+    if (numbered) numberExams(state.tests);
+    state.tests = state.tests.filter((x) => !x.draft && (!x.hidden || sessionInfo(x) || attemptStatus(x)));
   } catch (error) {
     console.error("Mock testlar katalogini yuklab bo‘lmadi:", error);
     showError(t("ms.cat.loadFail", "Testlarni yuklab bo‘lmadi. Sahifani yangilab ko‘ring."));
     return;
   }
 
-  // Ochiq yoki natijasi kutilayotgan sessiya birinchi; qolgani: haqiqiy imtihonlar — sanasi bo'yicha (yangisi oldin), boshqalar — raqami bo'yicha.
+  // Ochiq yoki natijasi kutilayotgan sessiya birinchi; qolgani: haqiqiy imtihonlar — sanasi bo'yicha (№1 dan), boshqalar — raqami bo'yicha.
   const rank = (x) => (["open", "pending"].includes(sessionInfo(x)?.kind) ? 0 : 1);
-  state.tests.sort((a, b) => rank(a) - rank(b) || (b.exam?.sort || 0) - (a.exam?.sort || 0) || (a.number || 0) - (b.number || 0));
+  state.tests.sort((a, b) => rank(a) - rank(b) || (a.exam?.sort || 0) - (b.exam?.sort || 0) || (a.number || 0) - (b.number || 0));
   const list = $("[data-mock-groups]");
   renderGroups();
   list.removeAttribute("aria-busy");

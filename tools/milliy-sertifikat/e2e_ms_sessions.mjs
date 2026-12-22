@@ -99,7 +99,7 @@ const oldState = { schemaVersion: 1, testId: "mock-test-2", attemptId: "old-atte
   const { ctx, page } = await ctxFor("uid1", { [oldKey]: JSON.stringify(oldState) });
   await page.goto(B + "milliy-sertifikat/mock-testlar/");
   await page.waitForSelector("[data-mock-groups]:not([aria-busy])", { timeout: 20000 });
-  const card = async (n) => page.evaluate((n) => [...document.querySelectorAll("[data-mock-list] article")].find((a) => new RegExp(`№${n}(?!\\d)`).test(a.textContent))?.innerText || "", n);
+  const card = async (n) => page.evaluate((n) => [...document.querySelectorAll("[data-mock-group=expert] article")].find((a) => new RegExp(`№${n}(?!\\d)`).test(a.textContent))?.innerText || "", n);
   const c3 = await card(3);
   ok("Katalog: Mock №3 — ochiq sessiya", /Ochiq/.test(c3) && /Testni boshlash/i.test(c3), c3.replace(/\s+/g, " ").slice(0, 120));
   ok("Katalog: ochiq sessiya birinchi turadi", (await page.textContent('[data-mock-group="expert"] li:first-child')).includes("№3"));
@@ -109,7 +109,7 @@ const oldState = { schemaVersion: 1, testId: "mock-test-2", attemptId: "old-atte
   ok("Katalog: Mock №2 — eski natija saqlangan (Yakunlangan)", /Yakunlangan/.test(await card(2)) && /Natijani ko/.test(await card(2)));
   const nums = (g) => page.$$eval(`[data-mock-group="${g}"] .of-mock__num`, (l) => l.map((x) => Number(x.textContent.match(/\d+/)[0])).sort((a, b) => a - b));
   const real = await nums("real"), expert = await nums("expert"), archive = await nums("archive");
-  ok("Katalog: haqiqiy imtihon testlari — sana bo‘yicha (№14, 15)", String(real) === "14,15", String(real));
+  ok("Katalog: haqiqiy imtihon testlari — sana bo‘yicha raqamlangan (№1, 2)", String(real) === "1,2", String(real));
   ok("Katalog: mutaxassislar testlari — to‘plam №1–10, keyin №13", String([...expert].sort((a, b) => a - b)) === "1,2,3,4,5,6,7,8,9,10,13", String(expert));
   ok("Katalog: arxivda sessiyasi/natijasi yo‘q yashirin testlar (№11, 12) ko‘rinmaydi", String(archive) === "", String(archive));
   await page.click('[data-group-chip="real"]');
