@@ -514,14 +514,14 @@ async function init() {
   const back = h("a", { class: "btn btn-primary", href: "./" }, t("ms.e.backList", "← Testlar ro‘yxati"));
 
   const access = await checkMockAccess();
-  if (!access.allowed) {
+  hasAccess = access.allowed;
+  if (!access.allowed && access.reason !== "access") {
     if (access.reason === "login") {
       showMessage(t("ms.e.loginTitle", "Saytga kiring"), t("ms.e.loginText", "Mock testni boshlash uchun OliyFizika.uz saytidagi akkauntingiz bilan kiring. Natijalar shu akkauntdagi ism bilan saqlanadi. Bosh sahifada “Kirish” tugmasini bosing — kirgandan so‘ng shu testga avtomatik qaytasiz."), [
         h("button", { type: "button", class: "btn btn-primary", onclick: () => goToLogin() }, t("ms.e.loginBtn", "Kirish / Ro‘yxatdan o‘tish")), back]);
       return;
     }
-    const text = access.reason === "access" ? t("ms.e.accessDenied", "Bu bo‘lim uchun sizda ruxsat mavjud emas.") : t("ms.e.accessFail", "Ruxsatni tekshirib bo‘lmadi. Internet aloqasini tekshirib, sahifani yangilang.");
-    showMessage(t("ms.e.accessTitle", "Ruxsat talab qilinadi"), text, [back]);
+    showMessage(t("ms.e.accessTitle", "Ruxsat talab qilinadi"), t("ms.e.accessFail", "Ruxsatni tekshirib bo‘lmadi. Internet aloqasini tekshirib, sahifani yangilang."), [back]);
     return;
   }
   session = access.session;
@@ -556,11 +556,12 @@ async function init() {
   if (resolved === "session") { initSession(back); return; }
 
   storeId = test.id;
-  practiceAllowed = resolved === "practice";
+  practiceAllowed = resolved === "practice" && hasAccess;
   const saved = loadState(test.id, session.uid);
   const hasSaved = saved && saved.testId === test.id && saved.attemptId;
   // Avval yechilgan mashq natijasi test yopiq bo'lsa ham ko'rinadi (eski natijalar saqlanadi).
   if (hasSaved && saved.submitted) { state = saved; showFinal(null); syncRecord(null); return; }
+  if (!hasAccess) { showNoAccess(); return; }
   if (resolved === "closed") { showClosed(back, hasSaved); return; }
   if (hasSaved) {
     state = saved;
@@ -574,6 +575,7 @@ async function init() {
 /* ---------------- Yopiq rejim: sessiya / erkin mashq / yopiq ---------------- */
 
 let upcoming = null;
+let hasAccess = false; // mockTestsAccess (yoki bo'lim admini)
 let practiceAllowed = false; // erkin mashq rejimi (admin ochgan) — yangi urinish faqat shunda
 /** "session" | "practice" | "closed". Sessiya: ochiq sessiya yoki foydalanuvchi qatnashgan sessiya. */
 async function resolveMode(sessionParam) {
@@ -614,11 +616,29 @@ async function initLocked(back) {
     show("#resultScreen");
     return;
   }
+  if (!hasAccess) { showNoAccess(); return; }
   if (resolved === "session" && ss.sessionPhase(mode.session) === "upcoming") {
     showMessage("Sessiya hali boshlanmagan", `Bu mock test ${fmtDate(ss.toMs(mode.session.opensAt))} da ochiladi va ${fmtDate(ss.toMs(mode.session.closesAt))} gacha davom etadi (Toshkent vaqti).`, [back]);
     return;
   }
   showClosed(back, false);
+}
+
+/** Mock Test Access yo'q: «Ruxsat olish» oynasi (mahsulotlar, bot orqali to'lov). */
+function showNoAccess() {
+  showMessage(t("ms.e.accessTitle", "Ruxsat talab qilinadi"),
+    t("ms.e.accessDenied", "Mock testlar faqat ruxsati bor foydalanuvchilar uchun ochiq. Ruxsat olgach, sahifani yangilang."), [
+      h("button", { type: "button", class: "btn btn-primary", onclick: () => openOffer() }, t("ms.e.getAccess", "Ruxsat olish")),
+      h("a", { class: "btn btn-ghost", href: "./" }, t("ms.e.backList", "← Testlar ro‘yxati"))]);
+}
+async function openOffer() {
+  try {
+    const { openAccessOffer } = await import("../../../assets/js/payments/access-offer.js");
+    await openAccessOffer({ grants: "mockTestsAccess" });
+  } catch (error) {
+    console.error("[ms] ruxsat oynasi:", error);
+    toast(t("ms.e.accessFail", "Ruxsatni tekshirib bo‘lmadi. Internet aloqasini tekshirib, sahifani yangilang."));
+  }
 }
 
 function showClosed(back, hasSaved) {
@@ -634,6 +654,7 @@ function initSession(back) {
   const phase = ss.sessionPhase(mode.session);
   const saved = loadState(storeId, session.uid);
   if (!a) {
+    if (!hasAccess) { showNoAccess(); return; }
     if (phase === "open") { renderStart(null); return; }
     if (phase === "upcoming") {
       showMessage("Sessiya hali boshlanmagan", `Bu mock test ${fmtDate(ss.toMs(mode.session.opensAt))} da ochiladi va ${fmtDate(ss.toMs(mode.session.closesAt))} gacha davom etadi (Toshkent vaqti).`, [back]);

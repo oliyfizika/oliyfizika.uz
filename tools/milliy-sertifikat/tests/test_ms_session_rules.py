@@ -40,10 +40,11 @@ def main():
         "users/owner": user("owner", role="admin", adminRole="owner"),
         "users/ms": user("ms", role="admin", adminSections=["milliy-sertifikat"]),
         "users/att": user("att", role="admin", adminSections=["attestatsiya-fizika"]),
-        "users/u1": user("u1"),
-        "users/u2": user("u2"),
+        "users/u1": user("u1", mockTestsAccess=True),
+        "users/u2": user("u2", mockTestsAccess=True),
+        "users/u3": user("u3"),
     })
-    OWNER, MS, ATT, U1, U2 = (auth_of(x) for x in ("owner", "ms", "att", "u1", "u2"))
+    OWNER, MS, ATT, U1, U2, U3 = (auth_of(x) for x in ("owner", "ms", "att", "u1", "u2", "u3"))
     S = "msMockSessions/sess1"
     before = OPEN - dt.timedelta(hours=1)
 
@@ -74,6 +75,12 @@ def main():
     expect("start: klient startedAt — rad", db.write(U1, A1, {**start, "startedAt": t_in - dt.timedelta(hours=2)}, t_in, apply=False), False)
     expect("start: darhol submitted — rad", db.write(U1, A1, {**start, "status": "submitted"}, t_in, apply=False), False)
     expect("start: natija bilan — rad", db.write(U1, A1, {**start, "result": {"score": 75}}, t_in, apply=False), False)
+    start3 = {**start, "uid": "u3", "name": "u3"}
+    expect("start: Mock Test Access yo'q — rad", db.write(U3, "msMockAttempts/sess1__u3", start3, t_in, apply=False), False)
+    expect("start: boshqa bo'lim admini (ruxsatsiz) — rad",
+           db.write(ATT, "msMockAttempts/sess1__att", {**start, "uid": "att", "name": "att"}, t_in, apply=False), False)
+    expect("start: bo'lim admini bayroqsiz — ruxsat",
+           db.write(MS, "msMockAttempts/sess1__ms", {**start, "uid": "ms", "name": "ms"}, t_in, apply=False), True)
     expect("start: oyna ichida — ruxsat", db.write(U1, A1, start, t_in), True)
     expect("start: ikkinchi marta (create) — rad", db.write(U1, A1, start, t_in, op="create", apply=False), False)
 
@@ -93,6 +100,11 @@ def main():
            db.write(U1, A1, {**draft, "status": "submitted", "submittedAt": SERVER, "autoSubmitted": True}, t_in + dt.timedelta(minutes=183), apply=False), True)
     expect("submit: klient submittedAt — rad",
            db.write(U1, A1, {**draft, "status": "submitted", "submittedAt": t_in}, t_mid, apply=False), False)
+    db.docs["users/u1"]["mockTestsAccess"] = False
+    expect("ruxsat test paytida tugasa ham boshlangan urinish topshiriladi",
+           db.write(U1, A1, {**draft, "status": "submitted", "submittedAt": SERVER}, t_mid, apply=False), True)
+    expect("ruxsat tugagach ham egasi o'z urinishini o'qiydi", db.read(U1, A1, t_mid), True)
+    db.docs["users/u1"]["mockTestsAccess"] = True
     expect("submit: ruxsat", db.write(U1, A1, {**draft, "status": "submitted", "submittedAt": SERVER}, t_mid), True)
     expect("submit dan keyin javob o'zgartirish — rad", db.write(U1, A1, {"answers": {"0": "B"}, "updatedAt": SERVER}, t_mid, apply=False), False)
     expect("submit dan keyin qaytadan in_progress — rad",
@@ -178,6 +190,7 @@ def main():
     expect("oyna ichida: savollar ochiq", db.read(U1, TM + "/content/questions", t_open), True)
     expect("oyna ichida: rasm ochiq", db.read(U1, TM + "/figures/q01", t_open), True)
     expect("oyna ichida: kalit YOPIQ", db.read(U1, TM + "/content/key", t_open), False)
+    expect("oyna ichida: Mock Test Access yo'q — savollar yopiq", db.read(U3, TM + "/content/questions", t_open), False)
     expect("oyna ichida: mehmon savollarni o'qiy olmaydi", db.read(None, TM + "/content/questions", t_open), False)
     expect("oynadan keyin: savollar yopiq", db.read(U1, TM + "/content/questions", tq + dt.timedelta(hours=17)), False)
     expect("oynadan oldin: savollar yopiq", db.read(U1, TM + "/content/questions", tq - dt.timedelta(minutes=1)), False)

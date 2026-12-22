@@ -1,5 +1,5 @@
 // ==========================================================================
-// Bosh sahifa: «Milliy sertifikat — bepul mock testlar» 3D karuseli (oldingi Attestatsiya — Fizika banneri o'rnida).
+// Bosh sahifa: «Milliy sertifikat — mock testlar» 3D karuseli (oldingi Attestatsiya — Fizika banneri o'rnida).
 //   python3 tools/attestatsiya-fizika/e2e/mock_server.py --port 8803 &
 //   E2E_PORT=8803 node tools/attestatsiya-fizika/e2e/e2e_home_promo.mjs
 // Natija: _private/attestatsiya-fizika/e2e/report-home-promo.json
@@ -59,7 +59,7 @@ const positions = (page) => page.$$eval("[data-cf-card]", (l) => l.map((c) => c.
   await page.waitForSelector("[data-promo]");
   await page.waitForFunction(() => window.__ofPromo);
   ok("B: simulyatsiya promo bloki yo‘q (data-sim / canvas)", !(await page.$("[data-sim]")) && !(await page.$(".of-sim__canvas")) && !(await page.evaluate(() => window.__ofSim)));
-  ok("C: karusel — «Bepul mock testlar», hero ichida, Attestatsiya reklamasi yo‘q", (await page.textContent("#promoTitle")).trim() === "Bepul mock testlar" && !(await page.$("[data-promo] a[href*='t.me']")) && !/attestatsiya/i.test(await page.textContent("[data-promo]")) && !!(await page.$(".of-hero [data-promo]")));
+  ok("C: karusel — «Mock testlar», hero ichida, Attestatsiya reklamasi yo‘q", (await page.textContent("#promoTitle")).trim() === "Mock testlar" && !(await page.$("[data-promo] a[href*='t.me']")) && !/attestatsiya/i.test(await page.textContent("[data-promo]")) && !!(await page.$(".of-hero [data-promo]")));
   ok("kartochkalar: 5 ta mock test (№15…№11), har biri o‘z testiga havola", J(await page.$$eval("[data-cf-card] .of-cf__title", (l) => l.map((x) => x.textContent.trim()))) === J(TITLES) && J(await page.$$eval("[data-cf-card] a", (l) => l.map((x) => x.getAttribute("href")))) === J(HREFS));
   ok("boshlang‘ich holat: o‘rtada №15, yonlarida №11 va №14", (await active(page)) === TITLES[0] && J(await positions(page)) === J(["0", "1", "2", "-2", "-1"]), J(await positions(page)));
   ok("faqat o‘rtadagi kartochka fokuslanadi (yonlari tabindex=-1, aria-hidden)", J(await page.$$eval("[data-cf-card]", (l) => l.map((c) => c.querySelector("a").tabIndex + "/" + c.getAttribute("aria-hidden")))) === J(["0/false", "-1/true", "-1/true", "-1/true", "-1/true"]));

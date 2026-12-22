@@ -17,7 +17,7 @@ mock-testlar/
 │   ├── attempt-service.js submitAttempt() — backend/Rasch ulanish nuqtasi
 │   ├── result.js          natija, Rasch kodi, savollarni ko'rib chiqish
 │   ├── storage.js         localStorage (progress saqlash)
-│   ├── access-gate.js     ixtiyoriy mockTestsAccess tekshiruvi
+│   ├── access-gate.js     mockTestsAccess tekshiruvi (majburiy)
 │   ├── catalog.js, dom.js, theme.js
 ├── data/
 │   ├── tests.json         testlar ro'yxati (katalog)

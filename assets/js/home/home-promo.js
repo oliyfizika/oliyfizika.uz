@@ -1,5 +1,5 @@
 // ==========================================================================
-// Bosh sahifa: «Milliy sertifikat — bepul mock testlar» karuseli (3D kartochkalar, o'rtadagisi faol).
+// Bosh sahifa: «Milliy sertifikat — mock testlar» karuseli (3D kartochkalar, o'rtadagisi faol).
 // • Kartochkalar HTML'da (index.html) — Firestore/tarmoq so'rovi yo'q, tashqi kutubxona yo'q.
 // • Har kartochka mock testga olib boradi; mehmonga kirish oynasi home.js dagi data-protected orqali.
 // • Yon kartochka bosilsa — o'rtaga keladi (havola ochilmaydi). Nuqtalar, ← → tugmalari, surish (swipe).

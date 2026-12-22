@@ -49,7 +49,7 @@ function answersFor(nCorrect) {
 
 const docs = {
   "users/admin1": { fullName: "Admin Bir", role: "admin", email: "admin1@example.com" },
-  "users/uid1": { fullName: "Sarvar Amirov", firstName: "Sarvar", lastName: "Amirov", email: "uid1@example.com" },
+  "users/uid1": { fullName: "Sarvar Amirov", firstName: "Sarvar", lastName: "Amirov", email: "uid1@example.com", mockTestsAccess: true },
   [`msMockSessions/${SID}`]: { testId: "mock-test-3", testNumber: 3, testTitle: test3.title, opensAt: ts(OPEN), closesAt: ts(CLOSE), durationMinutes: 180, status: "scheduled", createdBy: "admin1" },
   "msMockSessions/mock-test-6-20261201-e2e2": { testId: "mock-test-6", testNumber: 6, testTitle: "M6", opensAt: ts(new Date("2026-12-01T04:00:00Z")), closesAt: ts(new Date("2026-12-01T16:00:00Z")), durationMinutes: 180, status: "scheduled" },
   "msMockSettings/config": { practiceTests: ["mock-test-1"] },
@@ -57,7 +57,7 @@ const docs = {
 const synth = [10, 18, 24, 30, 36, 40, 45, 52, 5, 28];
 synth.forEach((n, j) => {
   const uid = `p${j + 1}`;
-  docs[`users/${uid}`] = { fullName: `Ishtirokchi ${j + 1}`, firstName: `Ism${j + 1}`, lastName: `Familiya${j + 1}`, email: `${uid}@example.com` };
+  docs[`users/${uid}`] = { fullName: `Ishtirokchi ${j + 1}`, firstName: `Ism${j + 1}`, lastName: `Familiya${j + 1}`, email: `${uid}@example.com`, mockTestsAccess: true };
   docs[`msMockAttempts/${SID}__${uid}`] = { uid, name: `Ishtirokchi ${j + 1}`, sessionId: SID, testId: "mock-test-3", status: j === 9 ? "in_progress" : "submitted",
     startedAt: ts(new Date(OPEN.getTime() + j * 60000)), updatedAt: ts(new Date(OPEN.getTime() + j * 60000 + 3600000)), answers: answersFor(n) };
 });

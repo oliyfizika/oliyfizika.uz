@@ -30,7 +30,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (t) => String(t || "").toLowerCase().replace(/[‘’ʻʼ`´']/g, "'").replace(/№/g, " ").replace(/\s+/g, " ").trim();
 
-const state = { tests: [], uid: null, query: "", group: new URLSearchParams(location.search).get("tur") || "all", sessions: [], practice: [], myAttempts: [] };
+const state = { tests: [], uid: null, hasAccess: true, query: "", group: new URLSearchParams(location.search).get("tur") || "all", sessions: [], practice: [], myAttempts: [] };
 
 const fmtDate = (ms) => ss.fmtTashkent(ms, { year: false });
 const comma = (v) => (Number.isFinite(Number(v)) ? String(Math.round(Number(v) * 100) / 100).replace(".", ",") : "—");
@@ -100,6 +100,8 @@ function card(test) {
       : saved?.submitted ? t("ms.card.result", "Natijani ko‘rish")
         : !practice ? "Batafsil"
           : saved && saved.attemptId ? t("ms.card.resume", "Davom ettirish") : t("ms.card.start", "Testni boshlash");
+  // Ruxsat yo'q: natijasi yoki boshlangan sessiyasi bor testdan boshqasida — «Ruxsat olish»
+  const locked = Boolean(state.uid) && !state.hasAccess && !saved?.submitted && !state.myAttempts.some((a) => a.testId === test.id);
   const tone = st?.tone || (st?.kind === "done" ? "green" : st?.kind === "progress" ? "blue" : st?.kind === "closed" ? "gray" : "orange");
   const title = titleOf(test);
   const search = [title, test.title, `mock test ${test.number}`, test.number, test.sourceVariant, test.subtitle].join(" ");
@@ -118,8 +120,9 @@ function card(test) {
           <li>${t("ms.card.kinds", `<b>${mcq} + ${total - mcq}</b> test / ochiq`, { a: mcq, b: total - mcq })}</li>
           <li>${t("ms.card.bands", `<b>${bands}</b> ta band`, { n: bands })}</li>
         </ul>
-        <a class="of-btn ${st?.kind === "open" || (practice && st?.kind !== "done") ? "of-btn--primary" : "of-btn--soft"} of-mock__cta" href="${esc(href)}" data-mock-start
-           aria-label="${esc(`${label}: ${title}`)}">${esc(label)} ${icon("arrowRight")}</a>
+        ${locked ? `<button type="button" class="of-btn of-btn--soft of-mock__cta" data-mock-offer aria-label="${esc(`${t("ms.card.getAccess", "Ruxsat olish")}: ${title}`)}">${icon("lock")} ${esc(t("ms.card.getAccess", "Ruxsat olish"))}</button>`
+    : `<a class="of-btn ${st?.kind === "open" || (practice && st?.kind !== "done") ? "of-btn--primary" : "of-btn--soft"} of-mock__cta" href="${esc(href)}" data-mock-start
+           aria-label="${esc(`${label}: ${title}`)}">${esc(label)} ${icon("arrowRight")}</a>`}
       </article>
     </li>`;
 }
@@ -195,11 +198,13 @@ function setupSearch() {
   else document.addEventListener("of:shell-ready", apply, { once: true });
 }
 
-function showError(text, { offer = false } = {}) {
+function openOffer() {
+  import("../payments/access-offer.js").then((m) => m.openAccessOffer({ grants: "mockTestsAccess" })).catch((e) => console.error("[ms] ruxsat oynasi:", e));
+}
+
+function showError(text) {
   const list = $("[data-mock-groups]");
-  list.innerHTML = `<div class="of-alert of-alert--error" role="alert">${icon("alert")}<span>${esc(text)}</span><span data-offer-slot></span></div>`;
-  // «Ruxsat yo'q» holatida — to'lov oynasi tugmasi (ruxsat tekshiruvining o'zi o'zgarmaydi).
-  if (offer) import("../payments/access-offer.js").then((m) => m.mountAccessOfferButton($("[data-offer-slot]"), { grants: "mockTestsAccess" })).catch(() => {});
+  list.innerHTML = `<div class="of-alert of-alert--error" role="alert">${icon("alert")}<span>${esc(text)}</span></div>`;
 }
 
 async function init() {
@@ -215,8 +220,14 @@ async function init() {
   } else if (access.reason === "login") {
     hint.textContent = t("ms.cat.hintLogin", "Testni boshlash uchun saytdagi akkauntingiz bilan kiring — ism va familiya profilingizdan olinadi.");
     hint.hidden = false;
+  } else if (access.reason === "access") {
+    // Katalog ko'rinadi, testlar esa yopiq; avval qatnashgan testlar natijasi ochiladi.
+    state.uid = access.session.uid;
+    state.hasAccess = false;
+    hint.textContent = t("ms.cat.noAccess", "Mock testlarni yechish uchun ruxsat kerak. Avval yechgan testlaringiz natijasi ochiq qoladi.");
+    hint.hidden = false;
   } else {
-    showError(access.reason === "access" ? t("ms.cat.noAccess", "Bu bo‘lim uchun sizda ruxsat mavjud emas.") : t("ms.cat.accessFail", "Ruxsatni tekshirib bo‘lmadi. Sahifani yangilang."), { offer: access.reason === "access" });
+    showError(t("ms.cat.accessFail", "Ruxsatni tekshirib bo‘lmadi. Sahifani yangilang."));
     return;
   }
 
@@ -267,6 +278,7 @@ async function init() {
   const list = $("[data-mock-groups]");
   renderGroups();
   list.removeAttribute("aria-busy");
+  list.addEventListener("click", (e) => { if (e.target.closest("[data-mock-offer]")) openOffer(); });
   if (!state.uid) bindProtectedLinks(list, "a[data-mock-start]");
   applyFilter();
   $$("[data-mock-list]", list).forEach((ul) => revealOnScroll(ul.children, { maxIndex: 6 }));
