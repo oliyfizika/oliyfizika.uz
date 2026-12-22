@@ -25,6 +25,12 @@ export const sendSignInLinkToEmail = unsupported;
 export const sendPasswordResetEmail = unsupported;
 export const reauthenticateWithCredential = unsupported;
 export const updatePassword = unsupported;
+// Sinov tokeni: "mock:<uid>"
+export async function signInWithCustomToken(_a, token) {
+  const uid = String(token).replace(/^mock:/, "");
+  setUser({ uid, email: `${uid}@example.com`, displayName: uid });
+  return { user: state.user };
+}
 export async function updateProfile() {}
 export function setPersistence() { return Promise.resolve(); }
 export const browserLocalPersistence = {};

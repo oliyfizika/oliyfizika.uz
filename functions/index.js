@@ -12,6 +12,8 @@
 //   link   — foydalanuvchi email bilan kirgan bo'lsa (Authorization: Bearer <ID token>),
 //            Telegram hisobini o'sha hisobga bog'laydi. Progress va kirish bayroqlari
 //            (mockTestsAccess, attestationAccess ...) o'sha uid da qoladi.
+//   link-code — brauzerdagi foydalanuvchi (Google yoki email, Authorization: Bearer) uchun bir martalik
+//            bot havolasi; initData kerak emas. Ulash botda tasdiqlanadi (telegram-link.js).
 //
 // Bot tokeni faqat Secret Manager'da: `firebase functions:secrets:set TELEGRAM_BOT_TOKEN`.
 // Bog'lanishlar: telegramLinks/{telegramId} = { uid, ... } — faqat server o'qiydi/yozadi.
@@ -28,7 +30,8 @@ const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { verifyInitData } = require("./telegram-init-data.js");
-const { createBot } = require("./telegram-bot.js");
+const { createBot, DEFAULT_BOT } = require("./telegram-bot.js");
+const { CODE_TTL_MS, isTelegramUid, createLinkCode, linkTelegram } = require("./telegram-link.js");
 const { ACCESS_FLAGS } = require("./payments-core.js");
 
 initializeApp();
@@ -39,7 +42,7 @@ const TELEGRAM_PAY_BOT_TOKEN = defineSecret("TELEGRAM_PAY_BOT_TOKEN");
 const TELEGRAM_WEBHOOK_SECRET = defineSecret("TELEGRAM_WEBHOOK_SECRET");
 
 const ALLOWED_ORIGINS = ["https://oliyfizika.uz", "https://www.oliyfizika.uz"];
-const MODES = new Set(["login", "create", "link"]);
+const MODES = new Set(["login", "create", "link", "link-code"]);
 
 function clip(value, max) {
   return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -80,6 +83,22 @@ exports.telegramAuth = onRequest(
     const { initData, mode = "login" } = req.body || {};
     if (!MODES.has(mode)) return send(res, 400, { error: "bad-mode" });
 
+    if (mode === "link-code") {
+      const uid = await uidFromBearer(req);
+      if (!uid) return send(res, 401, { error: "no-session" });
+      if (isTelegramUid(uid)) return send(res, 400, { error: "telegram-account" });
+      try {
+        const db = getFirestore();
+        const code = await createLinkCode({ db, uid });
+        const settings = await db.collection("paymentSettings").doc("main").get();
+        const bot = (settings.exists && settings.get("botUsername")) || DEFAULT_BOT;
+        return send(res, 200, { status: "ok", url: `https://t.me/${bot}?start=link_${code}`, expiresInSec: CODE_TTL_MS / 1000 });
+      } catch (error) {
+        logger.error("link-code xatosi", error);
+        return send(res, 500, { error: "internal" });
+      }
+    }
+
     let tgUser;
     try {
       tgUser = verifyInitData(initData, TELEGRAM_BOT_TOKEN.value()).user;
@@ -103,7 +122,7 @@ exports.telegramAuth = onRequest(
       if (mode === "login") {
         if (!linkedUid) return send(res, 200, { status: "unlinked" });
         const token = await getAuth().createCustomToken(linkedUid, { tg: true });
-        return send(res, 200, { status: "ok", token });
+        return send(res, 200, { status: "ok", token, uid: linkedUid });
       }
 
       if (mode === "create") {
@@ -139,14 +158,10 @@ exports.telegramAuth = onRequest(
       if (!uid) return send(res, 401, { error: "no-session" });
       if (linkedUid === uid) return send(res, 200, { status: "ok", linked: true });
       // Boshqa haqiqiy (email) hisobga bog'langan bo'lsa — jim o'zgartirilmaydi.
-      if (linkedUid && !linkedUid.startsWith("tg_")) {
-        return send(res, 409, { error: "linked-to-other-account" });
-      }
-      if (uid.startsWith("tg_")) return send(res, 200, { status: "ok", linked: false });
-      await db.runTransaction(async (tx) => {
-        tx.set(linkRef, { uid, ...tgInfo, linkedAt: FieldValue.serverTimestamp() });
-        tx.set(db.collection("users").doc(uid), tgInfo, { merge: true });
-      });
+      if (linkedUid && !isTelegramUid(linkedUid)) return send(res, 409, { error: "linked-to-other-account" });
+      if (isTelegramUid(uid)) return send(res, 200, { status: "ok", linked: false });
+      const result = await linkTelegram({ db, uid, tgInfo });
+      if (result.error) return send(res, 409, { error: result.error });
       logger.info("Telegram hisobi bog'landi", { tgId, uid, previous: linkedUid || null });
       return send(res, 200, { status: "ok", linked: true });
     } catch (error) {

@@ -8,16 +8,24 @@ Sayt Telegram bot ichida Mini App sifatida ochiladi (BotFather «Menu Button» �
 - `mini-app.js`: `telegram-web-app.js` SDK, `ready()/expand()`, Telegram sarlavha/fon ranglari `--of-*`
   tokenlaridan, foydalanuvchi tema tanlamagan bo‘lsa Telegram’ning yorug‘/qorong‘i rejimi
   (`sessionStorage["oliyfizika:tgScheme"]`, `prefs.js` va `theme-boot.js` o‘qiydi), «Orqaga» tugmasi,
-  tashqi havolalar `openLink`/`openTelegramLink` orqali. Google tugmasi Telegram ichida yashirin.
+  tashqi havolalar `openLink`/`openTelegramLink` orqali.
+  Google tugmasi Telegram ichida brauzerda ulash yo‘riqnomasini ochadi.
 - Kirish: `functions/index.js` → `telegramAuth` (europe-west1, HTTPS). initData bot tokeni bilan
   tekshiriladi (`functions/telegram-init-data.js`, testlar: `cd functions && npm test`), so‘ng
   Firebase custom token qaytadi.
   - `login` — `telegramLinks/{telegramId}` bo‘lsa, o‘sha uid ga kiradi; bo‘lmasa foydalanuvchiga tanlov:
-    «Telegram orqali davom etish» (`create`, uid = `tg_<id>`) yoki «Email bilan kirish».
+    «Telegram orqali davom etish» (`create`, uid = `tg_<id>`), «Google hisobim bor» yoki «Email bilan kirish».
   - `link` — email bilan kirgan foydalanuvchi Mini App’da bo‘lsa, Telegram shu hisobga jim bog‘lanadi
     (`users/{uid}.telegramId`). Progress va `mockTestsAccess`/`attestationAccess` o‘sha uid da qoladi.
     `tg_` hisobdan email hisobga qayta bog‘lash mumkin; boshqa email hisobga bog‘langan bo‘lsa — 409.
-- `telegramLinks` kolleksiyasi clientga yopiq (`firestore.rules`).
+  - `link-code` — Google (yoki email) hisobni brauzerdan ulash, initData kerak emas, faqat Firebase ID token:
+    1. Sayt → Sozlamalar → Telegram → «Telegram’ni ulash» bir martalik `t.me/<bot>?start=link_<kod>` havolasini oladi
+       (10 daqiqa; `telegramLinkCodes/{uid}` da faqat SHA-256 saqlanadi, hisobga bitta faol kod).
+    2. Bot hisob nomi va niqoblangan emailni ko‘rsatib, tasdiq so‘raydi (`functions/telegram-link.js`).
+    3. Tasdiqlangach `telegramLinks/{telegramId}` shu uid ga o‘tadi. Oldin `tg_` hisob bo‘lsa, undagi faol ruxsatlar
+       ko‘chadi (uzunroq muddat qoladi), test natijalari ko‘chmaydi. Kutilayotgan chek ham yangi hisobga tasdiqlanadi.
+    4. Mini App `tg_` sessiyada ochilsa, `login` bilan bir marta tekshirib, ulangan hisobga o‘zi o‘tadi.
+- `telegramLinks` va `telegramLinkCodes` kolleksiyalari clientga yopiq (`firestore.rules`).
 
 ## Sozlash (bir marta, egasi bajaradi)
 1. Firebase loyihasi **Blaze** tarifida bo‘lishi kerak (Cloud Functions uchun).

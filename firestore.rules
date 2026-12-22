@@ -279,6 +279,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Telegram'ni ulash uchun bir martalik kodlar (SHA-256). Faqat Cloud Function yozadi/o'qiydi.
+    match /telegramLinkCodes/{uid} {
+      allow read, write: if false;
+    }
+
     // ---------------------------------------------------------------- to'lovlar (Telegram bot orqali chek)
     // Mahsulotlar va rekvizitlarni 'kirish-huquqlari' bo'limi admini (owner ham) boshqaradi; o'qish — kirgan foydalanuvchi.
     // So'rovlar (paymentRequests) va chek kutish sessiyalari faqat Cloud Function (Admin SDK) yozadi.

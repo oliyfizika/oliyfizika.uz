@@ -3,6 +3,7 @@
 // o'zida «Ruxsat berish / Rad etish» tugmasini bosadi, ruxsat muddat bilan ochiladi.
 //
 //   /start pay_<mahsulotId>  — mahsulot tanlanadi, rekvizit yuboriladi, chek kutiladi
+//   /start link_<kod>        — saytdagi (Google yoki email) hisobni shu Telegram'ga ulash, tugma bilan tasdiqlanadi
 //   chek (rasm yoki PDF)     — paymentRequests/{id} (pending) + owner'ga tugmalar bilan xabar
 //   ap:<id> / rj:<id>        — owner tasdiqlaydi / rad etadi (faqat adminRole == "owner")
 //
@@ -20,6 +21,7 @@ const {
   ACCESS_FLAGS, escapeHtml, parseCommand, parsePayArg, nextAccess,
   formatPrice, formatDate, durationText, adminCaption,
 } = require("./payments-core.js");
+const { isTelegramUid, parseLinkArg, maskEmail, findLinkCode, linkTelegram } = require("./telegram-link.js");
 
 const SITE_URL = "https://oliyfizika.uz/";
 const DEFAULT_BOT = "Oliy_fizikaBot";
@@ -62,6 +64,54 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
         ...openAppMarkup().inline_keyboard,
         [{ text: "Ruxsat olish (to‘lov)", callback_data: "pl" }],
       ] } });
+  }
+
+  // ------------------------------------------------------------ hisobni ulash
+  const LINK_EXPIRED = "Bu havolaning muddati tugagan yoki u ishlatilgan. Saytda <b>Sozlamalar → Telegram</b> bo‘limidan yangi havola oling.";
+
+  async function onLinkStart(from, chatId, code) {
+    const uid = code && await findLinkCode({ db, code, now: now() });
+    const user = uid ? await db.collection("users").doc(uid).get() : null;
+    if (!user?.exists) return say(chatId, LINK_EXPIRED, { reply_markup: openAppMarkup() });
+    const link = await db.collection("telegramLinks").doc(String(from.id)).get();
+    const current = link.exists ? link.get("uid") : null;
+    const who = [user.get("fullName"), maskEmail(user.get("email"))].filter(Boolean).map(escapeHtml).join(", ") || "OliyFizika.uz hisobi";
+    if (current === uid) return say(chatId, `Telegram’ingiz allaqachon shu hisobga ulangan: <b>${who}</b>.`, { reply_markup: openAppMarkup("Ochish") });
+
+    const note = !current ? ""
+      : isTelegramUid(current)
+        ? "\n\nTelegram orqali ochilgan alohida hisobingizdagi faol ruxsatlar shu hisobga ko‘chadi, test natijalari esa ko‘chmaydi."
+        : "\n\nHozir Telegram’ingiz saytdagi boshqa hisobga ulangan, uning o‘rniga shu hisob ulanadi.";
+    await say(chatId,
+      `Telegram’ingiz shu hisobga ulansinmi?\n<b>${who}</b>${note}\n\nBu so‘rovni saytda o‘zingiz boshlagan bo‘lsangizgina tasdiqlang.`,
+      { reply_markup: { inline_keyboard: [[
+        { text: "✅ Ha, ulash", callback_data: `lk:${code}` },
+        { text: "Bekor qilish", callback_data: "lx" },
+      ]] } });
+  }
+
+  async function onLinkConfirm(cb, code, answer) {
+    const chatId = cb.message?.chat?.id || cb.from.id;
+    const finish = async (text, markup) => {
+      const body = { parse_mode: "HTML", reply_markup: markup };
+      const edited = cb.message && await safe(api("editMessageText", { chat_id: chatId, message_id: cb.message.message_id, text, ...body }), "ulash xabari");
+      if (!edited) await say(chatId, text, { reply_markup: markup });
+    };
+    const uid = await findLinkCode({ db, code, now: now() });
+    const out = uid
+      ? await linkTelegram({
+        db, uid, code, replace: true, now: now(),
+        tgInfo: { telegramId: cb.from.id, telegramUsername: String(cb.from.username || "").slice(0, 64) },
+      })
+      : { error: "expired" };
+    if (out.error) {
+      await answer("Ulanmadi.");
+      return finish(LINK_EXPIRED, openAppMarkup());
+    }
+    logger.info("[bot] Telegram hisobi ulandi", { uid, previous: out.previous });
+    await answer("Ulandi.");
+    await finish("✅ Telegram’ingiz ulandi. Endi ilova shu hisobingiz bilan ochiladi, qayta kirish shart emas." +
+      (out.previous && !isTelegramUid(out.previous) ? "\n\nIlova eski hisobda ochilsa, undan chiqib, qayta oching." : ""), openAppMarkup("Ochish"));
   }
 
   // «Ruxsat olish»: faol mahsulotlar ro'yxati (tugmalar) — /pay buyrug'i va BotFather menyusi uchun
@@ -218,7 +268,13 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
       }
       const flag = req.grants;
       if (!ACCESS_FLAGS.includes(flag)) return { error: "bad-product" };
-      const userRef = db.collection("users").doc(req.uid);
+      // Chek yuborilgach Telegram asosiy hisobga ulangan bo'lsa — ruxsat o'sha hisobga beriladi.
+      let targetUid = req.uid;
+      if (isTelegramUid(req.uid)) {
+        const link = await tx.get(db.collection("telegramLinks").doc(String(req.tgId)));
+        if (link.exists) targetUid = link.get("uid");
+      }
+      const userRef = db.collection("users").doc(targetUid);
       const userSnap = await tx.get(userRef);
       if (!userSnap.exists) return { error: "no-user" };
       const u = userSnap.data();
@@ -248,6 +304,13 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     if (pick) {
       await answer("");
       return onPayStart(cb.from, cb.message?.chat?.id || cb.from.id, pick[1]);
+    }
+    const link = String(cb.data || "").match(/^lk:([A-Za-z0-9_-]{32})$/);
+    if (link) return onLinkConfirm(cb, link[1], answer);
+    if (cb.data === "lx") {
+      await answer("Bekor qilindi.");
+      if (cb.message) await safe(api("editMessageText", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, text: "Ulash bekor qilindi." }), "ulash xabari");
+      return;
     }
     const m = String(cb.data || "").match(/^(ap|rj):([A-Za-z0-9]{10,40})$/);
     if (!m) return answer("Noma’lum amal.");
@@ -294,6 +357,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
       if (command === "/pay") return onPayList(chatId);
       if (command === "/id") return say(chatId, `Sizning Telegram ID: <code>${m.from.id}</code>`);
       if (command === "/start") {
+        if (arg.startsWith("link_")) return onLinkStart(m.from, chatId, parseLinkArg(arg));
         const productId = parsePayArg(arg);
         return productId ? onPayStart(m.from, chatId, productId) : onWelcome(chatId);
       }
