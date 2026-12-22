@@ -179,7 +179,7 @@ async function renderFacts() {
     const res = await fetch("milliy-sertifikat/mock-testlar/data/tests.json", { cache: "force-cache" });
     if (!res.ok) return;
     const data = await res.json();
-    const list = Array.isArray(data) ? data : data.tests;
+    const list = (Array.isArray(data) ? data : data.tests)?.filter((x) => x.hidden !== true);
     if (!Array.isArray(list) || !list.length) return;
     $('[data-fact="mock"]').textContent = fmt(list.length);
     $('[data-fact-wrap="mock"]').hidden = false;

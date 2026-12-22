@@ -19,6 +19,7 @@ import { sectionLabel } from "../../../milliy-sertifikat/mock-testlar/js/section
 import { questionStats } from "../../../milliy-sertifikat/mock-testlar/js/question-stats.js";
 import { MIN_PARTICIPANTS, RECOMMENDED_PARTICIPANTS } from "../../../milliy-sertifikat/mock-testlar/js/rasch.js";
 import { listImportedTests, loadImportedTest } from "../../../milliy-sertifikat/mock-testlar/js/remote-test.js";
+import { testKind } from "../../../milliy-sertifikat/mock-testlar/js/test-kind.js";
 
 const DATA = "../milliy-sertifikat/mock-testlar/";
 const TZ_OFFSET_MS = 5 * 3600 * 1000; // Asia/Tashkent, UTC+5 (yozgi vaqt yo'q)
@@ -61,20 +62,25 @@ async function loadTests() {
     try {
       const t = await fetch(DATA + e.file, { cache: "no-cache" }).then((r) => r.json());
       testCache.set(t.id, t);
-      return { id: t.id, number: t.number, title: t.title, durationMinutes: t.durationMinutes || 180 };
+      return { id: t.id, number: t.number, title: t.title, durationMinutes: t.durationMinutes || 180, kind: testKind({ kind: e.kind, sourceVariant: t.sourceVariant }), hidden: e.hidden === true };
     } catch {
-      return { id: e.id, number: Number(e.id.replace(/\D+/g, "")), title: e.id, durationMinutes: 180 };
+      return { id: e.id, number: Number(e.id.replace(/\D+/g, "")), title: e.id, durationMinutes: 180, kind: testKind(e), hidden: e.hidden === true };
     }
   }));
   const imported = await listImportedTests({ includeDrafts: true });
   imported.forEach((m) => {
-    const t = { id: m.id, number: m.number, title: m.title, durationMinutes: m.durationMinutes || 180, imported: true, meta: m };
+    const t = { id: m.id, number: m.number, title: m.title, durationMinutes: m.durationMinutes || 180, imported: true, meta: m, kind: testKind(m) };
     testCache.delete(m.id); // import qilingan versiya ustun
     const i = list.findIndex((x) => x.id === m.id);
-    if (i >= 0) list[i] = t; else list.push(t);
+    if (i >= 0) list[i] = { ...t, kind: list[i].kind, hidden: list[i].hidden }; else list.push(t);
   });
   tests = list.sort((a, b) => a.number - b.number);
-  $("#msTest").innerHTML = tests.map((t) => `<option value="${esc(t.id)}">Mock №${esc(t.number)} — ${esc(t.title)}${t.imported ? (t.meta?.draft ? " (import, draft)" : " (import)") : ""}</option>`).join("");
+  // Yangi sessiya uchun: turlar bo'yicha guruhlangan; katalogdan yashirilgan takror testlar taklif qilinmaydi
+  const option = (t) => `<option value="${esc(t.id)}">Mock №${esc(t.number)} — ${esc(t.title)}${t.imported ? (t.meta?.draft ? " (import, draft)" : " (import)") : ""}</option>`;
+  $("#msTest").innerHTML = [["real", "Haqiqiy imtihonda tushgan testlar"], ["expert", "Mutaxassislar tomonidan tayyorlangan testlar"]].map(([kind, label]) => {
+    const group = tests.filter((t) => t.kind === kind && !t.hidden);
+    return group.length ? `<optgroup label="${esc(label)}">${group.map(option).join("")}</optgroup>` : "";
+  }).join("");
   renderImported(imported);
   const now = Date.now();
   const start = Math.ceil((now + 3600000) / 3600000) * 3600000;
@@ -465,7 +471,7 @@ async function loadPractice() {
     cfg = snap.exists() ? snap.data() : {};
   } catch (e) { console.warn("[ms] settings:", e?.code || e); }
   const on = new Set(cfg.practiceTests || []);
-  $("[data-practice]").innerHTML = tests.filter((t) => !t.imported).map((t) => `<label><input type="checkbox" value="${esc(t.id)}" ${on.has(t.id) ? "checked" : ""}> Mock №${esc(t.number)}</label>`).join("");
+  $("[data-practice]").innerHTML = tests.filter((t) => !t.imported && (!t.hidden || on.has(t.id))).map((t) => `<label><input type="checkbox" value="${esc(t.id)}" ${on.has(t.id) ? "checked" : ""}> Mock №${esc(t.number)}</label>`).join("");
 }
 
 $("[data-save-practice]").addEventListener("click", async () => {

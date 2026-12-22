@@ -98,15 +98,23 @@ const oldState = { schemaVersion: 1, testId: "mock-test-2", attemptId: "old-atte
 {
   const { ctx, page } = await ctxFor("uid1", { [oldKey]: JSON.stringify(oldState) });
   await page.goto(B + "milliy-sertifikat/mock-testlar/");
-  await page.waitForSelector("[data-mock-list]:not([aria-busy])", { timeout: 20000 });
-  const card = async (n) => page.evaluate((n) => [...document.querySelectorAll("[data-mock-list] article")].find((a) => a.textContent.includes(`№${n}`))?.innerText || "", n);
+  await page.waitForSelector("[data-mock-groups]:not([aria-busy])", { timeout: 20000 });
+  const card = async (n) => page.evaluate((n) => [...document.querySelectorAll("[data-mock-list] article")].find((a) => new RegExp(`№${n}(?!\\d)`).test(a.textContent))?.innerText || "", n);
   const c3 = await card(3);
   ok("Katalog: Mock №3 — ochiq sessiya", /Ochiq/.test(c3) && /Testni boshlash/i.test(c3), c3.replace(/\s+/g, " ").slice(0, 120));
-  ok("Katalog: ochiq sessiya birinchi turadi", (await page.textContent("[data-mock-list] li:first-child")).includes("№3"));
+  ok("Katalog: ochiq sessiya birinchi turadi", (await page.textContent('[data-mock-group="expert"] li:first-child')).includes("№3"));
   ok("Katalog: Mock №1 — erkin mashq", /Erkin mashq/.test(await card(1)));
   ok("Katalog: Mock №5 — yopiq", /Yopiq/.test(await card(5)));
   ok("Katalog: Mock №6 — kelgusi sessiya sanasi", /Ochiladi: 01\.12, 09:00/.test(await card(6)), (await card(6)).replace(/\s+/g, " ").slice(0, 100));
   ok("Katalog: Mock №2 — eski natija saqlangan (Yakunlangan)", /Yakunlangan/.test(await card(2)) && /Natijani ko/.test(await card(2)));
+  const nums = (g) => page.$$eval(`[data-mock-group="${g}"] .of-mock__num`, (l) => l.map((x) => Number(x.textContent.match(/\d+/)[0])).sort((a, b) => a - b));
+  const real = await nums("real"), expert = await nums("expert"), archive = await nums("archive");
+  ok("Katalog: haqiqiy imtihon testlari — №12, 14, 15", String(real) === "12,14,15", String(real));
+  ok("Katalog: mutaxassislar testlari — №6 va №11 siz", String(expert) === "1,2,3,4,5,7,8,9,10,13", String(expert));
+  ok("Katalog: arxivda faqat sessiyasi/natijasi bor yashirin test (№6)", String(archive) === "6", String(archive));
+  await page.click('[data-group-chip="real"]');
+  ok("Katalog: tur filtri", String(await page.$$eval("[data-mock-group]:not([hidden])", (l) => l.map((x) => x.dataset.mockGroup))) === "real");
+  await page.click('[data-group-chip="all"]');
   ok("Katalogda JS xatosi yo‘q", page.errs.length === 0, page.errs.join(" | "));
   await page.screenshot({ path: path.join(OUT, "01-katalog.png"), fullPage: false });
 
@@ -190,8 +198,8 @@ const oldState = { schemaVersion: 1, testId: "mock-test-2", attemptId: "old-atte
   ok("Foydalanuvchi o‘ziga natija yozolmaydi (Rules)", hack.ok === false, hack.code || "");
   ok("Test sahifasida JS xatosi yo‘q", page.errs.length === 0, page.errs.join(" | "));
   await page.goto(B + "milliy-sertifikat/mock-testlar/");
-  await page.waitForSelector("[data-mock-list]:not([aria-busy])");
-  ok("Katalog: «natija kutilmoqda»", /natija kutilmoqda/.test(await page.textContent("[data-mock-list] li:first-child")));
+  await page.waitForSelector("[data-mock-groups]:not([aria-busy])");
+  ok("Katalog: «natija kutilmoqda»", /natija kutilmoqda/.test(await page.textContent('[data-mock-group="expert"] li:first-child')));
   await ctx.close();
 }
 

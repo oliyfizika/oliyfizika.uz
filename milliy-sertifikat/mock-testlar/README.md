@@ -31,7 +31,14 @@ mock-testlar/
 
 1. `data/mock-test-3.json` dan nusxa olib `data/mock-test-4.json` yarating; `id`, `number`, `title`, `subtitle`, `resultCode.prefix` va `questions` ni o'zgartiring.
 2. Rasmlarni `assets/images/test-4/` ga qo'ying (`q01.png` ...) va savolda `"image": "assets/images/test-4/q01.png"` deb yozing.
-3. `data/tests.json` ga bitta qator qo'shing: `{ "id": "mock-test-4", "file": "data/mock-test-4.json" }`.
+3. `data/tests.json` ga bitta qator qo'shing: `{ "id": "mock-test-4", "file": "data/mock-test-4.json", "kind": "expert" }`.
+
+### Test turlari
+
+Katalog ikki turga bo'lingan (`js/test-kind.js`): `"kind": "real"` — haqiqiy imtihonda tushgan testlar, `"kind": "expert"` —
+mutaxassislar tomonidan tayyorlangan testlar. Bitta test ikkala turda bo'lmasligi kerak. `"hidden": true` — katalogdan olingan
+takror test (№6 = №12, №11 = №2): fayllar va natijalar saqlanadi, kartochka faqat shu testda natijasi bor foydalanuvchiga «Arxiv»da
+ko'rinadi. Admin import qilgan testda tur `sourceVariant` dan olinadi: «Haqiqiy imtihon: 12.10.2024» kabi boshlansa — `real`.
 
 JS kodiga tegish shart emas. Savollar soni, bandlar va vaqt kartochkada avtomatik hisoblanadi.
 
