@@ -31,6 +31,7 @@ const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { verifyInitData } = require("./telegram-init-data.js");
 const { createBot, DEFAULT_BOT } = require("./telegram-bot.js");
+const { createNotifier } = require("./bot-notify.js");
 const { CODE_TTL_MS, isTelegramUid, createLinkCode, linkTelegram } = require("./telegram-link.js");
 const { ACCESS_FLAGS } = require("./payments-core.js");
 
@@ -226,4 +227,24 @@ exports.expireAccess = onSchedule(
       }
     }
   }
+);
+
+// ==========================================================================
+// Bot xabarlari (bot-notify.js): mock sessiya ochildi / yopilmoqda / natija e'lon qilindi — har 5 daqiqada tekshiriladi;
+// ruxsat muddati 3 kun ichida tugaydi — har kuni 10:00 (Toshkent).
+// ==========================================================================
+function notifier() {
+  const db = getFirestore();
+  const bot = createBot({ db, token: TELEGRAM_PAY_BOT_TOKEN.value().trim(), logger });
+  return createNotifier({ db, api: bot.api, logger });
+}
+
+exports.notifySessions = onSchedule(
+  { region: "europe-west1", schedule: "every 5 minutes", timeZone: "Asia/Tashkent", secrets: [TELEGRAM_PAY_BOT_TOKEN], maxInstances: 1, timeoutSeconds: 540, memory: "256MiB" },
+  () => notifier().runSessions()
+);
+
+exports.remindExpiry = onSchedule(
+  { region: "europe-west1", schedule: "every day 10:00", timeZone: "Asia/Tashkent", secrets: [TELEGRAM_PAY_BOT_TOKEN], maxInstances: 1, timeoutSeconds: 540, memory: "256MiB" },
+  () => notifier().runExpiry()
 );

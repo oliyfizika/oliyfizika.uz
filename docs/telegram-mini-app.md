@@ -84,3 +84,18 @@ clientga yopiq; mahsulotlar/rekvizitlarni faqat `kirish-huquqlari` bo‘limi adm
 Tavsif («What can this bot do?»), profildagi qisqa ma’lumot va buyruqlar menyusi: `./functions/scripts/set-bot-info.sh`.
 `/start` xabaridagi «Milliy sertifikat testlari» tugmasi va `/milliy` buyrug‘i `milliy-sertifikat/milliy-sertifikat.html` ni ilovada ochadi (`functions/telegram-bot.js`, `MS_URL`).
 Matnlar shu faylda tahrirlanadi, so‘ng skript qayta ishga tushiriladi. Rasm faqat BotFather’da (`/setuserpic`) almashadi.
+
+## Doimiy menyu va avtomatik xabarlar
+Pastdagi tugmalar: **Testlar** (ochiq va kelgusi sessiyalar), **Natijalarim** (oxirgi 5 ta natija), **Ruxsat olish**, **Yordam** (eslatmani yoqish/o‘chirish).
+Menyu `/start` yoki istalgan matn yozilganda chiqadi.
+
+| Xabar | Qachon | Kimga |
+|---|---|---|
+| Test ochildi | sessiya `opensAt` vaqtida (5 daqiqagacha kechikadi) | `mockTestsAccess` bor + owner |
+| Yopilishiga oz qoldi | `closesAt` dan 1 soat oldin (sessiya ≥ 3 soat bo‘lsa) | shulardan hali boshlamaganlar |
+| Natija | admin yakunlagach, 5 daqiqa ichida, bir marta | ishtirokchining o‘ziga |
+| Ruxsat tugayapti | har kuni 10:00, 3 kun qolganda | muddatli ruxsati borlar |
+
+Faqat Telegram’i hisobiga ulangan va botni ishga tushirgan odamlarga boradi. 23:00–07:00 da ovozsiz.
+Funksiyalar: `notifySessions` (har 5 daqiqa), `remindExpiry` (har kuni) — `functions/bot-notify.js`. Takrorlanmaslik: `botJobs`, `botNotifications`; sozlama: `botPrefs` (hammasi clientga yopiq).
+Sinov: `cd functions && npm test`.

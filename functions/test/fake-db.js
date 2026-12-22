@@ -28,6 +28,7 @@ function fakeDb() {
       id, path,
       get: async () => snap(path, store.get(path)),
       set: async (d, o = {}) => { store.set(path, apply(store.get(path) || {}, d, o.merge === true)); },
+      create: async (d) => { if (store.has(path)) throw Object.assign(new Error("already exists"), { code: 6 }); store.set(path, apply({}, d, false)); },
       update: async (d) => { if (!store.has(path)) throw new Error("no doc " + path); store.set(path, apply(store.get(path), d, true)); },
       delete: async () => { store.delete(path); },
     };
@@ -37,7 +38,12 @@ function fakeDb() {
     limit: (n) => query(col, filters, n),
     get: async () => {
       const docs = [...store.entries()].filter(([p]) => p.startsWith(col + "/"))
-        .filter(([, d]) => filters.every(([f, op, v]) => op === "==" ? d[f] === v : false))
+        .filter(([, d]) => filters.every(([f, op, v]) => {
+          if (op === "==") return d[f] === v;
+          const [a, b] = [d[f]?.toMillis?.(), v?.toMillis?.()];
+          if (a === undefined || b === undefined) return false;
+          return op === ">=" ? a >= b : op === ">" ? a > b : op === "<=" ? a <= b : false;
+        }))
         .slice(0, lim).map(([p, d]) => snap(p, d));
       return { docs, size: docs.length, empty: !docs.length };
     },

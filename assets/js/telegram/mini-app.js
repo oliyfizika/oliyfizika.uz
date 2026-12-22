@@ -131,6 +131,11 @@ async function signInWithToken(token) {
   await fb.authSdk.signInWithCustomToken(fb.auth, token);
 }
 
+/** Test sahifasi (bot xabaridan to'g'ridan-to'g'ri ochilgan) sessiyani bir marta o'qiydi — kirilgach qayta yuklanadi. */
+function reloadExam() {
+  if (document.body.classList.contains("of-exam-page")) location.reload();
+}
+
 let guideWaiting = false; // brauzerda ulash boshlangan — ilovaga qaytilganda hisob qayta tekshiriladi
 
 /** Google hisob bilan kirish yo'riqnomasi (Google oynasi Telegram ichida ishlamaydi). */
@@ -204,6 +209,7 @@ async function askHowToContinue(wa) {
             const data = await callAuth(wa, "create");
             await signInWithToken(data.token);
             api.close("done");
+            reloadExam();
             toast(tr("Xush kelibsiz!"));
           } catch (error) {
             console.warn("[telegram] create:", error);
@@ -258,7 +264,7 @@ function bindAuth(wa) {
       guestHandled = true;
       try {
         const data = await callAuth(wa, "login");
-        if (data.status === "ok" && data.token) await signInWithToken(data.token);
+        if (data.status === "ok" && data.token) { await signInWithToken(data.token); reloadExam(); }
         else if (data.status === "unlinked") await askHowToContinue(wa);
       } catch (error) {
         console.warn("[telegram] login:", error?.code || error);

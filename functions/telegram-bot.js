@@ -3,6 +3,8 @@
 // o'zida «Ruxsat berish / Rad etish» tugmasini bosadi, ruxsat muddat bilan ochiladi.
 //
 //   /milliy                  — Milliy sertifikat testlari sahifasini ilovada ochadigan tugma (/start xabarida ham bor)
+//   Pastdagi doimiy menyu     — Testlar, Natijalarim, Ruxsat olish, Yordam (MENU); nt:on / nt:off — eslatmalarni yoqish/o‘chirish
+//   Jadval bo‘yicha xabarlar  — bot-notify.js
 //   /start pay_<mahsulotId>  — mahsulot tanlanadi, rekvizit yuboriladi, chek kutiladi
 //   /start link_<kod>        — saytdagi (Google yoki email) hisobni shu Telegram'ga ulash, tugma bilan tasdiqlanadi
 //   chek (rasm yoki PDF)     — paymentRequests/{id} (pending) + owner'ga tugmalar bilan xabar
@@ -24,6 +26,8 @@ const {
 } = require("./payments-core.js");
 const { isTelegramUid, parseLinkArg, maskEmail, findLinkCode, linkTelegram } = require("./telegram-link.js");
 
+const { sessionName, testUrl, resultLine, when, ms } = require("./bot-notify.js");
+
 const SITE_URL = "https://oliyfizika.uz/";
 const MS_URL = `${SITE_URL}milliy-sertifikat/milliy-sertifikat.html`;
 const DEFAULT_BOT = "Oliy_fizikaBot";
@@ -31,6 +35,16 @@ const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PENDING_PER_USER = 3;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const SUPPORT = "@oliyfizika_uz";
+// Doimiy menyu tugmalari. web_app emas, matn: Telegram klaviatura tugmasidan ochilgan ilovaga kirish ma'lumotini (initData) bermaydi.
+const MENU = { tests: "📝 Testlar", results: "📊 Natijalarim", pay: "💳 Ruxsat olish", help: "ℹ️ Yordam" };
+const MENU_MARKUP = {
+  keyboard: [
+    [{ text: MENU.tests, style: "success" }, { text: MENU.results, style: "primary" }],
+    [{ text: MENU.pay, style: "primary" }, { text: MENU.help, style: "primary" }],
+  ],
+  resize_keyboard: true,
+  is_persistent: true,
+};
 
 function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logger = console }) {
   async function api(method, body) {
@@ -63,13 +77,73 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
   // ------------------------------------------------------------ foydalanuvchi
   async function onWelcome(chatId) {
     await say(chatId,
-      "Assalomu alaykum! <b>OliyFizika.uz</b> — fizika bo‘yicha darslar, testlar va milliy sertifikatga tayyorgarlik.\n\n" +
+      "Assalomu alaykum! <b>OliyFizika.uz</b> — fizika bo‘yicha darslar, testlar va milliy sertifikatga tayyorgarlik.",
+      { reply_markup: MENU_MARKUP });
+    await say(chatId,
       "Testlar va sayt shu yerning o‘zida, Telegram ichida ochiladi. Kerakli tugmani bosing.",
       { reply_markup: { inline_keyboard: [
         msRow,
         ...openAppMarkup().inline_keyboard,
         [{ text: "Ruxsat olish (to‘lov)", callback_data: "pl" }],
       ] } });
+  }
+
+  /** Ochiq va kelgusi mock sessiyalar */
+  async function onTests(chatId) {
+    const snap = await db.collection("msMockSessions").where("status", "==", "scheduled").get();
+    const list = snap.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => ms(a.opensAt) - ms(b.opensAt));
+    const open = list.filter((s) => ms(s.opensAt) <= now() && now() < ms(s.closesAt)).slice(0, 5);
+    const next = list.filter((s) => ms(s.opensAt) > now()).slice(0, 5);
+    const lines = [
+      ...(open.length ? ["<b>Hozir ochiq:</b>", ...open.map((s) => `• ${escapeHtml(sessionName(s))}, ${when(ms(s.closesAt))} gacha`), ""] : []),
+      ...(next.length ? ["<b>Tez orada:</b>", ...next.map((s) => `• ${escapeHtml(sessionName(s))}, ${when(ms(s.opensAt))} da ochiladi`), ""] : []),
+      open.length || next.length ? "Vaqtlar Toshkent bo‘yicha." : "Hozircha ochiq mock test yo‘q. Mock Test ruxsatingiz bo‘lsa, yangi test ochilganda xabar beraman.",
+    ];
+    await say(chatId, lines.join("\n"), { reply_markup: { inline_keyboard: [
+      ...open.map((s) => [{ text: `▶️ ${sessionName(s)}`.slice(0, 60), style: "success", web_app: { url: testUrl(s) } }]),
+      msRow,
+      ...openAppMarkup("Boshqa testlar va darslar").inline_keyboard,
+    ] } });
+  }
+
+  /** Foydalanuvchining e'lon qilingan oxirgi 5 ta mock natijasi */
+  async function onResults(from, chatId) {
+    const link = await db.collection("telegramLinks").doc(String(from.id)).get();
+    if (!link.exists) return say(chatId, "Natijalaringizni ko‘rsatishim uchun avval ilovani ochib, hisobingizga kiring.", { reply_markup: openAppMarkup() });
+    const attempts = (await db.collection("msMockAttempts").where("uid", "==", link.get("uid")).get()).docs.map((d) => d.data());
+    const done = attempts.filter((a) => a.status === "published" && Number.isFinite(a.result?.score))
+      .sort((a, b) => ms(b.publishedAt) - ms(a.publishedAt)).slice(0, 5);
+    const waiting = attempts.filter((a) => a.status !== "published").length;
+    if (!done.length && !waiting) return say(chatId, "Hali mock test natijangiz yo‘q. Test topshirganingizdan so‘ng natija shu yerda ko‘rinadi.", { reply_markup: { inline_keyboard: [msRow] } });
+    const sessions = await Promise.all(done.map(async (a) => {
+      const s = await db.collection("msMockSessions").doc(a.sessionId).get();
+      return { testId: a.testId, testNumber: String(a.testId).replace(/\D+/g, ""), ...(s.exists ? s.data() : {}), id: a.sessionId };
+    }));
+    const lines = done.map((a, i) => `• ${escapeHtml(sessionName(sessions[i]))}: ${resultLine(a.result)}`);
+    if (waiting) lines.push(`${done.length ? "\n" : ""}Natijasi kutilayotgan testlar: ${waiting} ta. E’lon qilinganda xabar beraman.`);
+    await say(chatId, `<b>Mock test natijalarim</b>\n\n${lines.join("\n")}`, { reply_markup: { inline_keyboard: [
+      ...sessions.slice(0, 3).map((s) => [{ text: `📖 ${sessionName(s)}`.slice(0, 60), style: "success", web_app: { url: testUrl(s) } }]),
+      msRow,
+    ] } });
+  }
+
+  async function helpMessage(tgId) {
+    const prefs = await db.collection("botPrefs").doc(String(tgId)).get();
+    const muted = prefs.exists && prefs.get("muted") === true;
+    return {
+      parse_mode: "HTML",
+      text: "<b>Yordam</b>\n\n" +
+        "• <b>Testlar</b>: ochiq va kelgusi mock testlar.\n" +
+        "• <b>Natijalarim</b>: ball, daraja va o‘rningiz, yechimlar.\n" +
+        "• <b>Ruxsat olish</b>: to‘lov va chek yuborish.\n" +
+        "• Saytga Google yoki email bilan kirgan bo‘lsangiz, saytda <b>Sozlamalar → Telegram</b> orqali hisobingizni ulang.\n\n" +
+        `Eslatmalar: <b>${muted ? "o‘chirilgan" : "yoqilgan"}</b> (test ochilishi va yopilishi, ruxsat muddati). Natijalaringiz har doim yuboriladi.\n\n` +
+        `Savol bo‘lsa: ${SUPPORT}`,
+      reply_markup: { inline_keyboard: [
+        [muted ? { text: "🔔 Eslatmalarni yoqish", style: "success", callback_data: "nt:on" } : { text: "🔕 Eslatmalarni o‘chirish", callback_data: "nt:off" }],
+        ...openAppMarkup().inline_keyboard,
+      ] },
+    };
   }
 
   async function onMilliy(chatId) {
@@ -313,6 +387,11 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
       await answer("");
       return onPayList(cb.message?.chat?.id || cb.from.id);
     }
+    if (cb.data === "nt:on" || cb.data === "nt:off") {
+      const muted = cb.data === "nt:off";
+      await db.collection("botPrefs").doc(String(cb.from.id)).set({ muted }, { merge: true });
+      return answer(muted ? "Eslatmalar o‘chirildi. Qayta yoqish: «Yordam» tugmasi." : "Eslatmalar yoqildi.", true);
+    }
     const pick = String(cb.data || "").match(/^pp:([A-Za-z0-9]{6,40})$/);
     if (pick) {
       await answer("");
@@ -366,11 +445,18 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     if (!m || m.chat?.type !== "private" || !m.from || m.from.is_bot) return;
     const chatId = m.chat.id;
     if (typeof m.text === "string") {
+      const pressed = Object.keys(MENU).find((k) => MENU[k] === m.text.trim());
+      if (pressed === "tests") return onTests(chatId);
+      if (pressed === "results") return onResults(m.from, chatId);
+      if (pressed === "pay") return onPayList(chatId);
+      if (pressed === "help") return api("sendMessage", { chat_id: chatId, ...(await helpMessage(m.from.id)) });
       const { command, arg } = parseCommand(m.text);
       if (command === "/pay") return onPayList(chatId);
       if (command === "/milliy") return onMilliy(chatId);
       if (command === "/id") return say(chatId, `Sizning Telegram ID: <code>${m.from.id}</code>`);
       if (command === "/start") {
+        // Botni bloklab, qayta ishga tushirgan bo'lishi mumkin — xabarlar yana keladi (bot-notify.js)
+        await safe(db.collection("botPrefs").doc(String(m.from.id)).set({ blocked: false }, { merge: true }), "botPrefs");
         if (arg.startsWith("link_")) return onLinkStart(m.from, chatId, parseLinkArg(arg));
         const productId = parsePayArg(arg);
         return productId ? onPayStart(m.from, chatId, productId) : onWelcome(chatId);
