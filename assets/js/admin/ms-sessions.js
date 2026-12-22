@@ -76,7 +76,7 @@ async function loadTests() {
   });
   tests = list.sort((a, b) => a.number - b.number);
   // Yangi sessiya uchun: turlar bo'yicha guruhlangan; katalogdan yashirilgan takror testlar taklif qilinmaydi
-  const option = (t) => `<option value="${esc(t.id)}">Mock №${esc(t.number)} — ${esc(t.title)}${t.imported ? (t.meta?.draft ? " (import, draft)" : " (import)") : ""}</option>`;
+  const option = (t) => `<option value="${esc(t.id)}">Mock №${esc(t.number)} — ${esc(t.title)}${t.kind === "real" && t.meta?.sourceVariant ? ` • ${esc(t.meta.sourceVariant)}` : ""}${t.imported ? (t.meta?.draft ? " (import, draft)" : " (import)") : ""}</option>`;
   $("#msTest").innerHTML = [["real", "Haqiqiy imtihonda tushgan testlar"], ["expert", "Mutaxassislar tomonidan tayyorlangan testlar"]].map(([kind, label]) => {
     const group = tests.filter((t) => t.kind === kind && !t.hidden);
     return group.length ? `<optgroup label="${esc(label)}">${group.map(option).join("")}</optgroup>` : "";
