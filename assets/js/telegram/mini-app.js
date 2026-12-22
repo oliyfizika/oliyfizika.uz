@@ -9,14 +9,16 @@
 //   • tashqi havolalar Telegram orqali ochiladi (t.me — Telegram ichida, qolgani brauzerda);
 //   • kirish: initData serverda (Cloud Function `telegramAuth`) tekshiriladi va
 //     Firebase custom token bilan kiriladi. Email hisob, progress va kirish bayroqlari o'zgarmaydi:
-//     email bilan kirgan foydalanuvchining Telegram hisobi o'sha hisobga bog'lanadi.
+//     email bilan kirgan foydalanuvchining Telegram hisobi o'sha hisobga bog'lanadi;
+//   • Google oynasi Telegram ichida ochilmaydi: Google tugmasi brauzerda bir marta ulash
+//     yo'riqnomasini ochadi (Sozlamalar → Telegram, link-account.js).
 //
 // Oddiy brauzerda bu modul hech narsa qilmaydi (SDK ham yuklanmaydi).
 // ==========================================================================
 
 import { tr } from "../core/i18n.js";
 import { applyTheme, readPref } from "../core/prefs.js";
-import { loadFirebase, onSession, refreshProfile } from "../core/session.js";
+import { getSessionState, loadFirebase, onSession, refreshProfile } from "../core/session.js";
 
 export const TELEGRAM_AUTH_URL = "https://europe-west1-oliy-fizika.cloudfunctions.net/telegramAuth";
 const SDK_URL = "https://telegram.org/js/telegram-web-app.js";
@@ -24,6 +26,8 @@ const FLAG_KEY = "oliyfizika:tg";
 const SCHEME_KEY = "oliyfizika:tgScheme";
 const ASKED_KEY = "oliyfizika:tgAsked";
 const LINK_TRIED_KEY = "oliyfizika:tgLinkTried";
+const TG_CHECKED_KEY = "oliyfizika:tgAccountChecked";
+const LINK_PAGE_URL = "https://oliyfizika.uz/dashboard/settings.html#telegram";
 
 const ss = {
   get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
@@ -127,6 +131,59 @@ async function signInWithToken(token) {
   await fb.authSdk.signInWithCustomToken(fb.auth, token);
 }
 
+let guideWaiting = false; // brauzerda ulash boshlangan — ilovaga qaytilganda hisob qayta tekshiriladi
+
+/** Google hisob bilan kirish yo'riqnomasi (Google oynasi Telegram ichida ishlamaydi). */
+export async function openGoogleGuide() {
+  const [{ openModal }, { closeAuthDialog }] = await Promise.all([import("../ui/modal.js"), import("../auth/auth-ui.js")]);
+  closeAuthDialog();
+  openModal({
+    title: tr("Google hisobingizni ulang"),
+    text: tr("Google oynasi Telegram ichida ochilmaydi, shuning uchun hisob brauzerda bir marta ulanadi."),
+    iconName: "telegram",
+    className: "of-tg-guide",
+    content: `<ol class="of-tg-steps">
+      <li>${tr("Brauzerda saytga Google hisobingiz bilan kiring.")}</li>
+      <li>${tr("«Telegram’ni ulash» tugmasini bosing.")}</li>
+      <li>${tr("Botda «Ha, ulash» tugmasi bilan tasdiqlang.")}</li>
+    </ol>`,
+    actions: [{
+      label: tr("Brauzerda ochish"),
+      variant: "primary",
+      onClick: () => {
+        guideWaiting = true;
+        const wa = window.Telegram?.WebApp;
+        if (wa?.openLink) wa.openLink(LINK_PAGE_URL);
+        else window.open(LINK_PAGE_URL, "_blank", "noopener");
+      },
+    }],
+  });
+}
+
+/** Telegram endi boshqa hisobga ulangan bo'lsa (Google hisob) — o'sha hisobga o'tamiz. */
+async function switchToLinked(wa, currentUid) {
+  const data = await callAuth(wa, "login");
+  if (data.status !== "ok" || !data.token || !data.uid || data.uid === currentUid) return false;
+  await signInWithToken(data.token);
+  location.reload(); // sahifa eski hisob ma'lumoti bilan chizilgan bo'lishi mumkin
+  return true;
+}
+
+function bindGoogle(wa) {
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest?.(".of-google-btn")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openGoogleGuide();
+  }, true);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !guideWaiting || !wa.initData) return;
+    const { status, user } = getSessionState();
+    if (status !== "guest" && !user?.uid.startsWith("tg_")) return;
+    switchToLinked(wa, user?.uid).catch((error) => console.warn("[telegram] switch:", error?.code || error));
+  });
+}
+
 async function askHowToContinue(wa) {
   if (ss.get(ASKED_KEY) === "1") return;
   ss.set(ASKED_KEY, "1");
@@ -134,7 +191,7 @@ async function askHowToContinue(wa) {
   const name = wa.initDataUnsafe?.user?.first_name || "";
   openModal({
     title: name ? tr("Xush kelibsiz, {name}!", { name }) : tr("Xush kelibsiz!"),
-    text: tr("Natijalaringiz saqlanishi uchun hisobga kiring. Saytda hisobingiz bo‘lsa, email va parol bilan kiring — Telegram shu hisobga bog‘lanadi."),
+    text: tr("Natijalaringiz saqlanishi uchun hisobga kiring. Saytda hisobingiz bo‘lsa, o‘sha hisob bilan davom eting: Telegram unga bog‘lanadi."),
     iconName: "telegram",
     actions: [
       {
@@ -153,6 +210,13 @@ async function askHowToContinue(wa) {
             btn.disabled = false;
             toast(tr("Kirib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring."));
           }
+        },
+      },
+      {
+        label: tr("Google hisobim bor"),
+        onClick: (event, api) => {
+          api.close("google");
+          openGoogleGuide();
         },
       },
       {
@@ -200,7 +264,10 @@ function bindAuth(wa) {
         console.warn("[telegram] login:", error?.code || error);
       }
     } else if (state.status === "authenticated" && state.profileLoaded) {
-      linkCurrentAccount(wa, state);
+      if (!state.user?.uid.startsWith("tg_")) { linkCurrentAccount(wa, state); return; }
+      if (ss.get(TG_CHECKED_KEY) === "1") return;
+      ss.set(TG_CHECKED_KEY, "1");
+      switchToLinked(wa, state.user.uid).catch((error) => console.warn("[telegram] switch:", error?.code || error));
     }
   });
 }
@@ -234,6 +301,7 @@ export async function initTelegramMiniApp() {
 
   bindBackButton(wa);
   bindLinks(wa);
+  bindGoogle(wa);
   bindAuth(wa);
   return wa;
 }

@@ -24,6 +24,7 @@
   <nav class="of-acc-jump" aria-label="Sozlamalar bo‘limlari">
     <a href="#profile"><span data-icon="user"></span>Profil</a>
     <a href="#security"><span data-icon="key"></span>Parol</a>
+    <a href="#telegram"><span data-icon="telegram"></span>Telegram</a>
     <a href="#appearance"><span data-icon="sun"></span>Ko‘rinish</a>
     <a href="#session"><span data-icon="logout"></span>Sessiya</a>
   </nav>
@@ -76,6 +77,21 @@
     <div data-security aria-busy="true">
       <span class="of-skeleton of-skeleton--text"></span>
       <span class="of-skeleton of-skeleton--text" style="margin-top:12px;width:70%"></span>
+    </div>
+  </section>
+
+  <!-- ACCOUNT → Telegram -->
+  <section class="of-card of-acc-section" id="telegram" aria-labelledby="setTgTitle" tabindex="-1">
+    <div class="of-acc-section__head">
+      <span class="of-acc-section__icon" data-icon="telegram"></span>
+      <div>
+        <h2 id="setTgTitle">Telegram</h2>
+        <p class="of-muted" data-tg-text>Bir marta ulang, keyin bot ichidagi ilova shu hisobingiz bilan parolsiz ochiladi.</p>
+      </div>
+    </div>
+    <div class="of-alert" data-tg-msg role="status" hidden></div>
+    <div class="of-acc-form__foot">
+      <button type="button" class="of-btn of-btn--primary" data-tg-link disabled><span data-icon="telegram"></span><span data-tg-label>Telegram’ni ulash</span></button>
     </div>
   </section>
 

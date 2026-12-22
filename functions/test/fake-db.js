@@ -27,7 +27,7 @@ function fakeDb() {
     return {
       id, path,
       get: async () => snap(path, store.get(path)),
-      set: async (d) => { store.set(path, apply({}, d, false)); },
+      set: async (d, o = {}) => { store.set(path, apply(store.get(path) || {}, d, o.merge === true)); },
       update: async (d) => { if (!store.has(path)) throw new Error("no doc " + path); store.set(path, apply(store.get(path), d, true)); },
       delete: async () => { store.delete(path); },
     };
@@ -53,7 +53,8 @@ function fakeDb() {
       const tx = {
         get: (ref) => ref.get(),
         update: (ref, d) => writes.push(() => ref.update(d)),
-        set: (ref, d) => writes.push(() => ref.set(d)),
+        set: (ref, d, o) => writes.push(() => ref.set(d, o)),
+        delete: (ref) => writes.push(() => ref.delete()),
       };
       const out = await fn(tx);
       for (const w of writes) await w();

@@ -111,6 +111,13 @@
   .of-auth-page__card { padding: 26px 18px; }
 }
 
-/* Telegram Mini App: Google oynasi Telegram ichida ishlamaydi — tugma yashiriladi */
-.of-tg .of-google-btn,
-.of-tg .of-auth__divider { display: none; }
+/* Telegram Mini App: Google tugmasi brauzerda ulash yo'riqnomasini ochadi (telegram/mini-app.js) */
+.of-tg-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding-left: 22px;
+  list-style: decimal;
+  color: var(--of-text);
+  text-align: left;
+}

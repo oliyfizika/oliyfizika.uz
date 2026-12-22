@@ -8,6 +8,7 @@
 //   Hujjat umuman bo'lmasa — mavjud ensureUserProfile() (faqat yo'q maydonlarni to'ldiradi).
 // - Parol: faqat Firebase Auth (mavjud changePassword: reauthenticate + updatePassword). Firestore'ga yozilmaydi.
 //   Faqat Google orqali kiradiganlar uchun forma o'rniga izoh (provayderlar o'zgartirilmaydi).
+// - Telegram: ulash faqat Cloud Function va bot orqali (telegram/link-account.js), client yozmaydi.
 // - Mavzu: mavjud prefs.js (localStorage "oliyfizika:theme").
 // - Chiqish: qobiqdagi mavjud [data-logout] ishlovchisi (signOutUser + bildirishnoma keshi + yo'naltirish).
 // ==========================================================================
@@ -20,6 +21,7 @@ import {
 } from "../auth/auth-service.js";
 import { icon } from "../ui/icons.js";
 import { toast } from "../ui/feedback.js";
+import { initTelegramSection } from "../telegram/link-account.js";
 import { $, $$, fillIcons, splitName, providers } from "./account-common.js";
 
 const page = $("#settingsPage");
@@ -354,7 +356,7 @@ let hashHandled = false;
 function focusHashSection() {
   if (hashHandled) return;
   const id = decodeURIComponent(location.hash.slice(1));
-  if (!["profile", "security", "appearance", "session"].includes(id)) return;
+  if (!["profile", "security", "telegram", "appearance", "session"].includes(id)) return;
   hashHandled = true;
   const section = document.getElementById(id);
   requestAnimationFrame(() => {
@@ -364,10 +366,13 @@ function focusHashSection() {
 }
 window.addEventListener("hashchange", () => { hashHandled = false; focusHashSection(); });
 
+const renderTelegram = initTelegramSection({ section: $("#telegram"), setMessage, setLoading });
+
 let slowTimer = null;
 onSession((state) => {
   clearTimeout(slowTimer);
   if (state.status === "loading") return;
+  renderTelegram(state);
   if (state.status !== "authenticated" || !state.user) {
     // Mehmon yoki chiqqan: shaxsiy ma'lumot DOM'da qoldirilmaydi
     resetProfileForm();
