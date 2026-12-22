@@ -26,3 +26,24 @@ export function examDate(sourceVariant) {
 
 /** Katalogda ko'rinadigan (yashirilmagan) yozuvlar. */
 export const visibleEntries = (entries) => (entries || []).filter((e) => e.hidden !== true);
+
+/**
+ * Haqiqiy imtihon testlariga tartib raqami beradi (joyida): sanasi eng birinchisi №1, bir kunda — smena bo'yicha.
+ * Raqam faqat ko'rsatish uchun: id (mock-test-NN), natijalar va import fayllari raqami o'zgarmaydi.
+ * Ro'yxatda DRAFT testlar ham bo'lishi shart, aks holda draft olinganda raqamlar siljiydi. Yashirilgan (takror) testlar sanalmaydi.
+ * Bosh sahifa karuseli (index.html) raqamlari qo'lda yozilgan — eskiroq imtihon qo'shilsa, ularni ham yangilang.
+ * @param {{kind: string, hidden?: boolean, exam?: {sort: number}|null, no?: number}[]} tests
+ */
+export function numberExams(tests) {
+  tests.filter((x) => x.kind === "real" && !x.hidden && x.exam)
+    .sort((a, b) => a.exam.sort - b.exam.sort)
+    .forEach((x, i) => { x.no = i + 1; });
+  return tests;
+}
+
+/** «Haqiqiy imtihon №4 (13.05.2025, 1-smena)»; raqam noma'lum bo'lsa — raqamsiz. */
+export function examTitle({ exam, no }, t = (key, uz) => uz) {
+  const name = no ? t("ms.exam.num", `Haqiqiy imtihon №${no}`, { n: no }) : t("ms.exam.noNum", "Haqiqiy imtihon");
+  const shift = exam.shift ? `, ${t("ms.exam.shift", `${exam.shift}-smena`, { n: exam.shift })}` : "";
+  return `${name} (${exam.date}${shift})`;
+}

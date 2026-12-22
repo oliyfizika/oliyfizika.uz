@@ -12,9 +12,9 @@
     {"id": "mock-test-9", "file": "data/mock-test-9.json", "kind": "expert"},
     {"id": "mock-test-10", "file": "data/mock-test-10.json", "kind": "expert"},
     {"id": "mock-test-11", "file": "data/mock-test-11.json", "kind": "expert", "hidden": true},
-    {"id": "mock-test-12", "file": "data/mock-test-12.json", "kind": "real", "hidden": true},
+    {"id": "mock-test-12", "file": "data/mock-test-12.json", "kind": "real", "exam": "02.04.2023", "hidden": true},
     {"id": "mock-test-13", "file": "data/mock-test-13.json", "kind": "expert"},
-    {"id": "mock-test-14", "file": "data/mock-test-14.json", "kind": "real"},
-    {"id": "mock-test-15", "file": "data/mock-test-15.json", "kind": "real"}
+    {"id": "mock-test-14", "file": "data/mock-test-14.json", "kind": "real", "exam": "30.09.2026, 1-smena"},
+    {"id": "mock-test-15", "file": "data/mock-test-15.json", "kind": "real", "exam": "29.09.2026, 2-smena"}
   ]
 }

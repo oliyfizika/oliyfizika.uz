@@ -13,7 +13,8 @@ import { gradeLocal } from "./scoring.js";
 import { recordAttempt } from "./attempt-record.js";
 import { renderResult, renderPending, renderSessionPending, renderSessionResult } from "./result.js";
 import * as ss from "./session-service.js";
-import { getImportedMeta, loadImportedTest } from "./remote-test.js";
+import { getImportedMeta, loadImportedTest, listImportedTests } from "./remote-test.js";
+import { testKind, examDate, numberExams, examTitle } from "./test-kind.js";
 import { checkMockAccess } from "./access-gate.js";
 import { goToLogin } from "./session.js";
 import { initTheme } from "./theme.js";
@@ -72,6 +73,24 @@ async function loadTest(id) {
   const data = await res.json();
   validateTest(data);
   return applyOverlay(data, await fetchOverlay(entry.file));
+}
+
+/** Haqiqiy imtihon testi katalogdagi raqami va sanasi bilan nomlanadi (test-kind.js → numberExams). */
+async function applyExamTitle(data) {
+  const catalog = await fetch(resolveUrl(CATALOG_URL), { cache: "no-cache" }).then((r) => r.json()).catch(() => ({ tests: [] }));
+  const list = catalog.tests.map((e) => ({ id: e.id, kind: testKind(e), hidden: e.hidden === true, exam: examDate(e.exam) }));
+  const own = list.find((x) => x.id === data.id);
+  const me = own || { id: data.id, kind: testKind(data), exam: examDate(data.sourceVariant) };
+  if (me.kind !== "real" || !me.exam) return data;
+  try {
+    const imported = await listImportedTests({ includeDrafts: true, strict: true });
+    imported.filter((m) => !list.some((x) => x.id === m.id))
+      .forEach((m) => list.push(m.id === me.id ? me : { id: m.id, kind: testKind(m), exam: examDate(m.sourceVariant) }));
+    numberExams(list);
+  } catch (error) {
+    console.warn("[ms] imtihon raqami:", error?.code || error);
+  }
+  return { ...data, title: examTitle(me, t) };
 }
 
 function validateTest(t) {
@@ -528,6 +547,7 @@ async function init() {
 
   try {
     test = await loadTest(id);
+    if (test) test = await applyExamTitle(test);
   } catch (error) {
     console.error("Testni yuklab bo‘lmadi:", error);
     showMessage(t("ms.e.loadFailTitle", "Testni yuklab bo‘lmadi"), t("ms.e.loadFailText", "Sahifani yangilab ko‘ring. Muammo takrorlansa, muallifga Telegram orqali xabar bering."), [back]);

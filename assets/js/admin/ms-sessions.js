@@ -19,7 +19,7 @@ import { sectionLabel } from "../../../milliy-sertifikat/mock-testlar/js/section
 import { questionStats } from "../../../milliy-sertifikat/mock-testlar/js/question-stats.js";
 import { MIN_PARTICIPANTS, RECOMMENDED_PARTICIPANTS } from "../../../milliy-sertifikat/mock-testlar/js/rasch.js";
 import { listImportedTests, loadImportedTest } from "../../../milliy-sertifikat/mock-testlar/js/remote-test.js";
-import { testKind } from "../../../milliy-sertifikat/mock-testlar/js/test-kind.js";
+import { testKind, examDate, numberExams, examTitle } from "../../../milliy-sertifikat/mock-testlar/js/test-kind.js";
 
 const DATA = "../milliy-sertifikat/mock-testlar/";
 const TZ_OFFSET_MS = 5 * 3600 * 1000; // Asia/Tashkent, UTC+5 (yozgi vaqt yo'q)
@@ -62,21 +62,23 @@ async function loadTests() {
     try {
       const t = await fetch(DATA + e.file, { cache: "no-cache" }).then((r) => r.json());
       testCache.set(t.id, t);
-      return { id: t.id, number: t.number, title: t.title, durationMinutes: t.durationMinutes || 180, kind: testKind({ kind: e.kind, sourceVariant: t.sourceVariant }), hidden: e.hidden === true };
+      return { id: t.id, number: t.number, title: t.title, durationMinutes: t.durationMinutes || 180, kind: testKind({ kind: e.kind, sourceVariant: t.sourceVariant }), hidden: e.hidden === true, exam: examDate(e.exam) };
     } catch {
-      return { id: e.id, number: Number(e.id.replace(/\D+/g, "")), title: e.id, durationMinutes: 180, kind: testKind(e), hidden: e.hidden === true };
+      return { id: e.id, number: Number(e.id.replace(/\D+/g, "")), title: e.id, durationMinutes: 180, kind: testKind(e), hidden: e.hidden === true, exam: examDate(e.exam) };
     }
   }));
   const imported = await listImportedTests({ includeDrafts: true });
   imported.forEach((m) => {
-    const t = { id: m.id, number: m.number, title: m.title, durationMinutes: m.durationMinutes || 180, imported: true, meta: m, kind: testKind(m) };
+    const t = { id: m.id, number: m.number, title: m.title, durationMinutes: m.durationMinutes || 180, imported: true, meta: m, kind: testKind(m), exam: examDate(m.sourceVariant) };
     testCache.delete(m.id); // import qilingan versiya ustun
     const i = list.findIndex((x) => x.id === m.id);
     if (i >= 0) list[i] = { ...t, kind: list[i].kind, hidden: list[i].hidden }; else list.push(t);
   });
-  tests = list.sort((a, b) => a.number - b.number);
+  // Haqiqiy imtihon testlari sanasi bo'yicha raqamlanadi va shu nom bilan sessiyaga yoziladi (test-kind.js)
+  numberExams(list).forEach((x) => { if (x.no) x.title = examTitle(x); });
+  tests = list.sort((a, b) => (a.no || 0) - (b.no || 0) || a.number - b.number);
   // Yangi sessiya uchun: turlar bo'yicha guruhlangan; katalogdan yashirilgan takror testlar taklif qilinmaydi
-  const option = (t) => `<option value="${esc(t.id)}">Mock №${esc(t.number)} — ${esc(t.title)}${t.kind === "real" && t.meta?.sourceVariant ? ` • ${esc(t.meta.sourceVariant)}` : ""}${t.imported ? (t.meta?.draft ? " (import, draft)" : " (import)") : ""}</option>`;
+  const option = (t) => `<option value="${esc(t.id)}">${t.no ? esc(t.title) : `Mock №${esc(t.number)} — ${esc(t.title)}`}${t.imported ? (t.meta?.draft ? " (import, draft)" : " (import)") : ""}</option>`;
   $("#msTest").innerHTML = [["real", "Haqiqiy imtihon savollari"], ["expert", "Mutaxassislar tomonidan tayyorlangan testlar"]].map(([kind, label]) => {
     const group = tests.filter((t) => t.kind === kind && !t.hidden);
     return group.length ? `<optgroup label="${esc(label)}">${group.map(option).join("")}</optgroup>` : "";
@@ -86,6 +88,14 @@ async function loadTests() {
   const start = Math.ceil((now + 3600000) / 3600000) * 3600000;
   $("#msOpen").value = toLocal(start);
   $("#msClose").value = toLocal(start + 12 * 3600000);
+}
+
+/** Admin ko'radigan qisqa nom: «Haqiqiy imtihon №1» yoki «Mock №16». */
+const nameOf = (t) => (t.no ? `Haqiqiy imtihon №${t.no}` : `Mock №${t.number}`);
+/** Sessiya nomi: test ro'yxatda bo'lmasa — sessiyaga yozilgan nom. */
+function sessionName(s) {
+  const t = tests.find((x) => x.id === s.testId);
+  return t ? nameOf(t) : /^Haqiqiy imtihon/.test(s.testTitle || "") ? s.testTitle : `Mock №${s.testNumber ?? "?"}`;
 }
 
 async function getTest(id) {
@@ -149,7 +159,7 @@ function render() {
     if ((ph === "upcoming" || !n) && ph !== "finalized") acts.push(`<button type="button" class="of-btn of-btn--ghost of-btn--sm" data-delete="${esc(s.id)}">O‘chirish</button>`);
     const sub = ph === "closed" && now < runningUntil ? `<br><small class="of-muted">oxirgi ishtirokchi ${esc(fmt(runningUntil))} gacha yechishi mumkin</small>` : "";
     return `<tr data-row="${esc(s.id)}">
-      <td data-label="Mock test"><b>Mock №${esc(t?.number ?? s.testNumber ?? "?")}</b>${s.note ? `<br><small class="of-muted">${esc(s.note)}</small>` : ""}</td>
+      <td data-label="Mock test"><b>${esc(sessionName(s))}</b>${s.note ? `<br><small class="of-muted">${esc(s.note)}</small>` : ""}</td>
       <td data-label="Ochiladi">${esc(fmt(toMs(s.opensAt)))}</td>
       <td data-label="Yopiladi">${esc(fmt(toMs(s.closesAt)))}${sub}</td>
       <td data-label="Vaqt">${esc(s.durationMinutes)} daq</td>
@@ -171,11 +181,11 @@ $("[data-new-form]").addEventListener("submit", async (e) => {
   if (c <= o) { toast("Yopilish vaqti ochilishdan keyin bo‘lishi kerak"); return; }
   if (!(dur >= 10 && dur <= 600)) { toast("Vaqt 10–600 daqiqa oralig‘ida bo‘lsin"); return; }
   const clash = sessions.find((s) => s.testId === t.id && s.status !== "finalized" && toMs(s.opensAt) < c.getTime() && toMs(s.closesAt) > o.getTime());
-  if (clash) { toast(`Mock №${t.number} uchun shu vaqtda boshqa sessiya bor`); return; }
+  if (clash) { toast(`${nameOf(t)} uchun shu vaqtda boshqa sessiya bor`); return; }
   const reused = t.imported && t.meta?.reviewOpen === true;
   const ok = await confirmAction({
-    title: `Mock №${t.number} sessiyasini ochish`,
-    text: `${fmt(o.getTime())} — ${fmt(c.getTime())} (Toshkent vaqti), har bir ishtirokchiga ${dur} daqiqa. Shu oraliqda test barcha kirgan foydalanuvchilarga ochiladi.`
+    title: `${nameOf(t)} sessiyasini ochish`,
+    text: `${fmt(o.getTime())} — ${fmt(c.getTime())} (Toshkent vaqti), har bir ishtirokchiga ${dur} daqiqa. Shu oraliqda test Mock Test Access ruxsati bor foydalanuvchilarga ochiladi.`
       + (t.meta?.draft ? " Mock hozir draft — sessiya ochilgach katalogda ko‘rinadi." : "")
       + (reused ? " DIQQAT: bu mock natijalari avval e’lon qilingan — javoblari ochiq bo‘lgan. Yangi sessiya ochilsa, avvalgi ishtirokchilar savollar sharhini sessiya tugaguncha ko‘ra olmaydi." : ""),
     confirmLabel: "Sessiyani ochish",
@@ -184,7 +194,7 @@ $("[data-new-form]").addEventListener("submit", async (e) => {
   const d = new Date(o.getTime() + TZ_OFFSET_MS);
   const id = `${t.id}-${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}-${Math.random().toString(36).slice(2, 6)}`;
   const data = {
-    testId: t.id, testNumber: t.number, testTitle: String(t.title).slice(0, 200),
+    testId: t.id, testNumber: t.no || t.number, testTitle: String(t.title).slice(0, 200),
     opensAt: fs.Timestamp.fromDate(o), closesAt: fs.Timestamp.fromDate(c), durationMinutes: dur,
     status: "scheduled", createdAt: fs.serverTimestamp(), createdBy: sessionState.user?.uid || "",
   };
@@ -201,7 +211,7 @@ $("[data-new-form]").addEventListener("submit", async (e) => {
       // Sessiya ochilishi — mockni e'lon qilish: draft olinadi, katalogda ko'rinadi
       batch.update(fs.doc(db, "msMockTests", t.id), { openFrom: fs.Timestamp.fromDate(new Date(from)), openUntil: fs.Timestamp.fromDate(new Date(until)), reviewOpen: false, draft: false, updatedAt: fs.serverTimestamp() });
     }
-    const au = auditEntry(fb, sessionState, { action: "ms-session-create", section: "milliy-sertifikat", summary: `Mock №${t.number} sessiyasi ochildi: ${fmt(o.getTime())} — ${fmt(c.getTime())}`, details: { sessionId: id } });
+    const au = auditEntry(fb, sessionState, { action: "ms-session-create", section: "milliy-sertifikat", summary: `${nameOf(t)} sessiyasi ochildi: ${fmt(o.getTime())} — ${fmt(c.getTime())}`, details: { sessionId: id } });
     batch.set(au.ref, au.data);
     await batch.commit();
     toast("Sessiya ochildi");
@@ -285,7 +295,7 @@ async function finalize(s, again, btn) {
   else if (now < runningUntil) warn = ` DIQQAT: ba’zi ishtirokchilar ${fmt(runningUntil)} gacha yechishi mumkin — hozir yakunlansa, ularning oxirgi saqlangan javoblari baholanadi.`;
   const ok = await confirmAction({
     title: again ? "Natijani qayta hisoblash" : "Yakunlash va natijani hisoblash",
-    text: `Mock №${s.testNumber} — ${counts.get(s.id) ?? "?"} ishtirokchi. Barcha javoblar asosida Rasch modeli bo‘yicha ball hisoblanib, har bir ishtirokchiga e’lon qilinadi${again ? " (avvalgi natijalar yangilanadi, sertifikat raqamlari saqlanadi)" : ""}.${warn}`,
+    text: `${sessionName(s)} — ${counts.get(s.id) ?? "?"} ishtirokchi. Barcha javoblar asosida Rasch modeli bo‘yicha ball hisoblanib, har bir ishtirokchiga e’lon qilinadi${again ? " (avvalgi natijalar yangilanadi, sertifikat raqamlari saqlanadi)" : ""}.${warn}`,
     confirmLabel: again ? "Qayta hisoblash" : "Yakunlash va hisoblash",
     danger: !!warn,
   });
@@ -337,7 +347,7 @@ async function finalize(s, again, btn) {
     if (test.imported) ops.push((b) => b.update(fs.doc(db, "msMockTests", s.testId), { reviewOpen: true, updatedAt: fs.serverTimestamp() }));
     ops.push((b) => b.update(fs.doc(db, COL.sessions, s.id), { status: "finalized", finalizedAt: fs.serverTimestamp(), finalizedBy: sessionState.user?.uid || "", stats: cleanStats }));
     const au = auditEntry(fb, sessionState, { action: again ? "ms-session-rescore" : "ms-session-finalize", section: "milliy-sertifikat",
-      summary: `Mock №${s.testNumber} sessiyasi ${again ? "qayta hisoblandi" : "yakunlandi"}: ${stats.participants} ishtirokchi (Rasch)`, details: { sessionId: s.id, participants: stats.participants } });
+      summary: `${sessionName(s)} sessiyasi ${again ? "qayta hisoblandi" : "yakunlandi"}: ${stats.participants} ishtirokchi (Rasch)`, details: { sessionId: s.id, participants: stats.participants } });
     ops.push((b) => b.set(au.ref, au.data));
     for (let i = 0; i < ops.length; i += 400) {
       const b = fs.writeBatch(db);
@@ -379,7 +389,7 @@ async function toggleResults(s, forceOpen = false) {
       ...["A+", "A", "B+", "B", "C+", "C", "none"].map((k) => `${k === "none" ? "Darajasiz" : k}: <b>${esc(lv[k] || 0)}</b>`),
     ];
     const warns = (st.warnings || []).map((w) => `<p class="ms-warn">${esc(w)}</p>`).join("");
-    cell.innerHTML = `<h3>Mock №${esc(s.testNumber)} — natijalar</h3>${warns}
+    cell.innerHTML = `<h3>${esc(sessionName(s))} — natijalar</h3>${warns}
       <div class="ms-stats">${chips.map((c) => `<span class="of-admin-chip">${c}</span>`).join("")}</div>
       <div class="of-admin-table-wrap"><table class="of-admin-table"><thead><tr>
         <th class="of-num">O‘rin</th><th>Ishtirokchi</th><th class="of-num">Xom ball</th><th class="of-num">Rasch ball</th><th>Daraja</th><th class="of-num">Foiz</th><th>Sertifikat</th><th>Izoh</th></tr></thead>
@@ -437,7 +447,7 @@ async function toggleStats(s) {
       ...st.sections.map((x) => `${esc(x.label)}: <b>${esc(comma(x.pCorrect))}%</b>`),
     ];
     const live = sessionPhase(s) !== "finalized" ? '<p class="of-hint">Sessiya hali yakunlanmagan — statistika joriy javoblar bo‘yicha (yangilash uchun tugmani qayta bosing).</p>' : "";
-    cell.innerHTML = `<h3>Mock №${esc(s.testNumber)} — savollar statistikasi</h3>${live}
+    cell.innerHTML = `<h3>${esc(sessionName(s))} — savollar statistikasi</h3>${live}
       <div class="ms-stats">${chips.map((c) => `<span class="of-admin-chip">${c}</span>`).join("")}</div>
       <div class="of-admin-table-wrap"><table class="of-admin-table ms-qstat"><thead><tr>
         <th>Band</th><th>Bo‘lim</th><th>To‘g‘ri javob</th><th class="of-num">To‘g‘ri</th><th class="of-num">Javobsiz</th><th>Eng ko‘p tanlangan</th></tr></thead>
@@ -471,7 +481,7 @@ async function loadPractice() {
     cfg = snap.exists() ? snap.data() : {};
   } catch (e) { console.warn("[ms] settings:", e?.code || e); }
   const on = new Set(cfg.practiceTests || []);
-  $("[data-practice]").innerHTML = tests.filter((t) => !t.imported && (!t.hidden || on.has(t.id))).map((t) => `<label><input type="checkbox" value="${esc(t.id)}" ${on.has(t.id) ? "checked" : ""}> Mock №${esc(t.number)}</label>`).join("");
+  $("[data-practice]").innerHTML = tests.filter((t) => !t.imported && (!t.hidden || on.has(t.id))).map((t) => `<label><input type="checkbox" value="${esc(t.id)}" ${on.has(t.id) ? "checked" : ""}> ${esc(nameOf(t))}</label>`).join("");
 }
 
 $("[data-save-practice]").addEventListener("click", async () => {
@@ -487,13 +497,15 @@ $("[data-save-practice]").addEventListener("click", async () => {
 // ------------------------------------------------------------------ mock import (Attestatsiya mock importi kabi)
 // Fayl: tools/milliy-sertifikat/build_mock_import.py → ms-mock-import-NN.json (javoblar bilan — repoga qo'yilmaydi).
 let bundles = [];
+/** Import raqami yonida katalogdagi raqam: «Mock №26 → Haqiqiy imtihon №1». */
+const examNo = (m) => { const t = tests.find((x) => x.id === m.id); return t?.no ? ` → ${esc(nameOf(t))}` : ""; };
 function renderImported(list) {
   const el = $("[data-imported]");
   if (!el) return;
   const drafts = list.filter((m) => m.draft && testKind(m) === "real");
   const publish = drafts.length ? `<button class="of-btn of-btn--soft" type="button" data-publish-real>Haqiqiy imtihon testlarini katalogga chiqarish (${drafts.length})</button>` : "";
   el.innerHTML = list.length
-    ? list.sort((a, b) => a.number - b.number).map((m) => `<span class="of-admin-chip">Mock №${esc(m.number)} • ${esc(m.questionCount)} savol • ${esc(m.figureCount || 0)} rasm${m.reviewOpen ? " • javoblar ochiq" : ""}${m.draft ? ' • <b>draft</b>' : ""}</span>`).join("") + publish
+    ? list.sort((a, b) => a.number - b.number).map((m) => `<span class="of-admin-chip">Mock №${esc(m.number)}${examNo(m)} • ${esc(m.questionCount)} savol • ${esc(m.figureCount || 0)} rasm${m.reviewOpen ? " • javoblar ochiq" : ""}${m.draft ? ' • <b>draft</b>' : ""}</span>`).join("") + publish
     : '<span class="of-muted">Hozircha import qilingan mock yo‘q.</span>';
 }
 
@@ -502,10 +514,10 @@ $("[data-imported]")?.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-publish-real]");
   if (!btn) return;
   const list = tests.filter((x) => x.imported && x.meta?.draft && x.kind === "real");
-  const nums = list.map((x) => `№${x.number}`).join(", ");
+  const nums = list.map(nameOf).join(", ");
   const ok = await confirmAction({
     title: `${list.length} ta test katalogga chiqarilsinmi?`,
-    text: `Mock ${nums} «Haqiqiy imtihon savollari» bo‘limida «Yopiq» holatida ko‘rinadi. Savollari faqat siz sessiya ochganda yechiladi.`,
+    text: `${nums}: «Haqiqiy imtihon savollari» bo‘limida «Yopiq» holatida ko‘rinadi. Savollari faqat siz sessiya ochganda yechiladi.`,
     confirmLabel: "Katalogga chiqarish",
   });
   if (!ok) return;
@@ -513,7 +525,7 @@ $("[data-imported]")?.addEventListener("click", async (e) => {
   try {
     const batch = fs.writeBatch(db);
     list.forEach((x) => batch.update(fs.doc(db, "msMockTests", x.id), { draft: false, updatedAt: fs.serverTimestamp() }));
-    const au = auditEntry(fb, sessionState, { action: "ms-test-publish", section: "milliy-sertifikat", summary: `Mock ${nums} katalogga chiqarildi`, details: { testIds: list.map((x) => x.id).join(",").slice(0, 300) } });
+    const au = auditEntry(fb, sessionState, { action: "ms-test-publish", section: "milliy-sertifikat", summary: `${nums} katalogga chiqarildi`, details: { testIds: list.map((x) => x.id).join(",").slice(0, 300) } });
     batch.set(au.ref, au.data);
     await batch.commit();
     toast("Katalogga chiqarildi");
