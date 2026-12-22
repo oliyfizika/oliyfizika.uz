@@ -11,30 +11,8 @@ import { listImportedTests } from "../../../milliy-sertifikat/mock-testlar/js/re
 
 document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
 
-const KIND_TEXT = {
-  real: { icon: "clipboard", title: () => t("ms.kind.real", "Haqiqiy imtihonda tushgan testlar"), lead: () => t("ms.kind.realLead", "Milliy sertifikat imtihonlarida tushgan savollar, o‘tkazilgan sanasi bilan.") },
-  expert: { icon: "certificate", title: () => t("ms.kind.expert", "Mutaxassislar tomonidan tayyorlangan testlar"), lead: () => t("ms.kind.expertLead", "Imtihon formatida tuzilgan mashq testlari.") },
-};
-
-/** Test turlari kartalari: har biri katalogni shu tur tanlangan holda ochadi. */
-function renderKinds(list) {
-  const box = document.querySelector("[data-test-kinds]");
-  box.innerHTML = KINDS.map((kind) => {
-    const n = list.filter((x) => testKind(x) === kind).length;
-    const text = KIND_TEXT[kind];
-    return n ? `
-    <li><a class="of-card of-ms-kind of-ms-kind--${kind}" href="mock-testlar/?tur=${kind}" data-kind="${kind}">
-      <span class="of-ms-card__icon" aria-hidden="true">${icon(text.icon)}</span>
-      <span class="of-ms-kind__body"><b>${text.title()}</b><span>${text.lead()}</span></span>
-      <span class="of-badge of-badge--${kind === "real" ? "green" : "blue"}">${t("ms.cat.count", `${n} ta test`, { n })}</span>
-      ${icon("chevronRight")}
-    </a></li>` : "";
-  }).join("");
-  box.hidden = false;
-}
-
-async function renderSummary() {
-  const box = document.querySelector("[data-tests-summary]");
+/** Har bir tur kartasida testlar soni (topilmasa — yorliq ko'rsatilmaydi). */
+async function renderCounts() {
   try {
     const res = await fetch(new URL("mock-testlar/data/tests.json", location.href), { cache: "no-cache" });
     if (!res.ok) throw new Error(String(res.status));
@@ -42,20 +20,19 @@ async function renderSummary() {
     const repo = Array.isArray(data?.tests) ? data.tests : [];
     const imported = (await listImportedTests().catch(() => [])).filter((m) => !repo.some((x) => x.id === m.id));
     const list = [...visibleEntries(repo), ...imported];
-    if (!list.length) { box.textContent = t("ms.summary.none", "Hozircha interaktiv testlar yo‘q."); return; }
-    box.textContent = t("ms.summary.count", `${list.length} ta interaktiv mock test mavjud. Natijalar va javoblaringiz shu qurilmada saqlanadi.`, { n: list.length });
-    const facts = document.querySelector("[data-solve-facts]");
-    const li = document.createElement("li");
-    li.innerHTML = t("ms.fact.tests", `<b>${list.length}</b> ta test`, { n: list.length });
-    facts.prepend(li);
-    renderKinds(list);
+    KINDS.forEach((kind) => {
+      const n = list.filter((x) => testKind(x) === kind).length;
+      const box = document.querySelector(`[data-kind-facts="${kind}"]`);
+      if (!n || !box) return;
+      box.innerHTML = `<li>${t("ms.fact.tests", `<b>${n}</b> ta test`, { n })}</li>`;
+      box.hidden = false;
+    });
   } catch (error) {
     console.error("[milliy-sertifikat] testlar ro'yxati:", error);
-    box.textContent = t("ms.summary.error", "Testlar ro‘yxatini yuklab bo‘lmadi.");
   }
 }
 
-renderSummary();
+renderCounts();
 
 // Ruxsat xabarlari milliy-sertifikat-access.js tomonidan o'zbekcha yoziladi (u fayl o'zgartirilmaydi);
 // bu yerda faqat ko'rinadigan matn tanlangan tilga o'giriladi.

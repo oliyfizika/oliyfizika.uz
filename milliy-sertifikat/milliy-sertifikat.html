@@ -34,23 +34,29 @@
   <section class="of-ms-actions" aria-labelledby="msActionsTitle">
     <h2 class="of-sr-only" id="msActionsTitle" data-i18n="ms.mocks">Mock testlar</h2>
 
-    <!-- 1) Interaktiv mock test tizimi -->
-    <article class="of-card of-ms-card of-ms-card--solve">
+    <!-- 1) Haqiqiy imtihon savollari (katalog, tur=real) -->
+    <article class="of-card of-ms-card of-ms-card--real">
       <span class="of-ms-card__icon" data-icon="clipboard" aria-hidden="true"></span>
       <div class="of-ms-card__body">
-        <h3 data-i18n="ms.solve.title">Mock test yechish</h3>
-        <p data-i18n="ms.solve.text">Imtihon formatidagi interaktiv testlar: har birida 45 ta savol, 180 daqiqalik taymer, ilmiy kalkulyator va formula jadvali.</p>
-        <ul class="of-ms-facts" data-solve-facts aria-label="Interaktiv testlar haqida" data-i18n-attr="aria-label:ms.solve.aria">
-          <li data-i18n-html="ms.fact.q"><b>45</b> ta savol</li>
-          <li data-i18n-html="ms.fact.min"><b>180</b> daqiqa</li>
-          <li data-i18n="ms.fact.calc">Kalkulyator</li>
-          <li data-i18n="ms.fact.formula">Formula jadvali</li>
-        </ul>
+        <h3 data-i18n="ms.kind.real">Haqiqiy imtihon savollari</h3>
+        <p data-i18n="ms.kind.realLead">Milliy sertifikat imtihonlarida tushgan savollar, o‘tkazilgan sanasi bilan.</p>
+        <ul class="of-ms-facts" data-kind-facts="real" hidden></ul>
       </div>
-      <a class="of-btn of-btn--primary of-ms-card__cta" href="mock-testlar/"><span data-i18n="ms.solve.cta">Testlarni ko‘rish</span> <span data-icon="arrowRight"></span></a>
+      <a class="of-btn of-btn--primary of-ms-card__cta" href="mock-testlar/?tur=real" data-kind="real"><span data-i18n="ms.solve.cta">Testlarni ko‘rish</span> <span data-icon="arrowRight"></span></a>
     </article>
 
-    <!-- 2) Video/PDF yechimlar (mavjud ruxsat tizimi) -->
+    <!-- 2) Mutaxassislar testlari (katalog, tur=expert) -->
+    <article class="of-card of-ms-card of-ms-card--expert">
+      <span class="of-ms-card__icon" data-icon="certificate" aria-hidden="true"></span>
+      <div class="of-ms-card__body">
+        <h3 data-i18n="ms.kind.expert">Mutaxassislar tomonidan tayyorlangan testlar</h3>
+        <p data-i18n="ms.kind.expertLead">Milliy sertifikat to‘plamidagi va imtihon formatida tuzilgan boshqa mock testlar.</p>
+        <ul class="of-ms-facts" data-kind-facts="expert" hidden></ul>
+      </div>
+      <a class="of-btn of-btn--primary of-ms-card__cta" href="mock-testlar/?tur=expert" data-kind="expert"><span data-i18n="ms.solve.cta">Testlarni ko‘rish</span> <span data-icon="arrowRight"></span></a>
+    </article>
+
+    <!-- 3) Video/PDF yechimlar (mavjud ruxsat tizimi) -->
     <article class="of-card of-ms-card of-ms-card--video">
       <span class="of-ms-card__icon" data-icon="video" aria-hidden="true"></span>
       <div class="of-ms-card__body">
@@ -63,15 +69,6 @@
         <a id="telegramAccessLink" class="of-btn of-btn--ghost" href="https://t.me/oliyfizika_uz" target="_blank" rel="noopener noreferrer" hidden><span data-icon="telegram"></span><span data-i18n="ms.telegram.cta">Telegram orqali ruxsat olish</span></a>
       </div>
     </article>
-  </section>
-
-  <section class="of-ms-tests" aria-labelledby="msTestsTitle">
-    <div class="of-lib-head">
-      <h2 id="msTestsTitle" data-i18n="ms.list.title">Interaktiv mock testlar</h2>
-      <a class="of-link-more" href="mock-testlar/"><span data-i18n="ms.all">Barchasi</span> <span data-icon="chevronRight"></span></a>
-    </div>
-    <p class="of-subtle" data-tests-summary data-i18n="ms.summary.loading">Testlar ro‘yxati yuklanmoqda…</p>
-    <ul class="of-ms-kinds" data-test-kinds hidden></ul>
   </section>
 </div>
 <script type="module" src="milliy-sertifikat-access.js"></script>
