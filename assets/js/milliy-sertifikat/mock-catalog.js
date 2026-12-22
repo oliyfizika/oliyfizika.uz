@@ -21,7 +21,7 @@ import { fetchOverlay, applyOverlay } from "../../../milliy-sertifikat/mock-test
 import { t } from "../core/i18n.js";
 import * as ss from "../../../milliy-sertifikat/mock-testlar/js/session-service.js";
 import { listImportedTests } from "../../../milliy-sertifikat/mock-testlar/js/remote-test.js";
-import { testKind } from "../../../milliy-sertifikat/mock-testlar/js/test-kind.js";
+import { testKind, examDate } from "../../../milliy-sertifikat/mock-testlar/js/test-kind.js";
 
 const BASE = new URL("../../../milliy-sertifikat/mock-testlar/", import.meta.url);
 const resolve = (p) => new URL(p, BASE).href;
@@ -74,6 +74,13 @@ function attemptStatus(test) {
   return { kind: "expired", label: t("ms.card.expired", "Vaqti tugagan") };
 }
 
+/** Haqiqiy imtihon testi — imtihon sanasi bilan nomlanadi, qolganlari — o'z nomi bilan. */
+function titleOf(test) {
+  if (!test.exam) return test.title;
+  const { date, shift } = test.exam;
+  return shift ? t("ms.exam.titleShift", `${date} imtihoni, ${shift}-smena`, { d: date, n: shift }) : t("ms.exam.title", `${date} imtihoni`, { d: date });
+}
+
 function card(test) {
   // Import qilingan test (Firestore): savollar yopiq — sonlar metadan
   const total = test.imported ? test.questionCount : test.questions.length;
@@ -94,7 +101,8 @@ function card(test) {
         : !practice ? "Batafsil"
           : saved && saved.attemptId ? t("ms.card.resume", "Davom ettirish") : t("ms.card.start", "Testni boshlash");
   const tone = st?.tone || (st?.kind === "done" ? "green" : st?.kind === "progress" ? "blue" : st?.kind === "closed" ? "gray" : "orange");
-  const search = [test.title, `mock test ${test.number}`, test.number, test.sourceVariant, test.subtitle].join(" ");
+  const title = titleOf(test);
+  const search = [title, test.title, `mock test ${test.number}`, test.number, test.sourceVariant, test.subtitle].join(" ");
   return `
     <li data-search-text="${esc(search)}">
       <article class="of-card of-mock" aria-labelledby="mock-${esc(test.id)}">
@@ -102,8 +110,8 @@ function card(test) {
           <span class="of-mock__num">${esc(t("ms.card.num", `Mock test №${test.number}`, { n: test.number }))}</span>
           ${st ? `<span class="of-badge of-badge--${tone}">${esc(st.label)}</span>` : ""}
         </div>
-        <h3 class="of-mock__title" id="mock-${esc(test.id)}">${esc(test.title)}</h3>
-        ${test.sourceVariant ? `<p class="of-mock__variant">${esc(test.sourceVariant)}</p>` : ""}
+        <h3 class="of-mock__title" id="mock-${esc(test.id)}">${esc(title)}</h3>
+        ${test.sourceVariant && !test.exam ? `<p class="of-mock__variant">${esc(test.sourceVariant)}</p>` : ""}
         <ul class="of-mock__meta" aria-label="${esc(t("ms.card.meta", "Test tarkibi"))}">
           <li>${t("ms.card.questions", `<b>${total}</b> ta savol`, { n: total })}</li>
           <li>${t("ms.card.minutes", `<b>${esc(test.durationMinutes)}</b> daqiqa`, { n: esc(test.durationMinutes) })}</li>
@@ -111,7 +119,7 @@ function card(test) {
           <li>${t("ms.card.bands", `<b>${bands}</b> ta band`, { n: bands })}</li>
         </ul>
         <a class="of-btn ${st?.kind === "open" || (practice && st?.kind !== "done") ? "of-btn--primary" : "of-btn--soft"} of-mock__cta" href="${esc(href)}" data-mock-start
-           aria-label="${esc(`${label}: ${test.title}`)}">${esc(label)} ${icon("arrowRight")}</a>
+           aria-label="${esc(`${label}: ${title}`)}">${esc(label)} ${icon("arrowRight")}</a>
       </article>
     </li>`;
 }
@@ -119,10 +127,10 @@ function card(test) {
 // Guruhlar tartibi: haqiqiy imtihon testlari → mutaxassislar testlari → arxiv.
 // Arxiv — katalogdan yashirilgan (takror) testlar; faqat shu testda natijasi yoki sessiyasi bor foydalanuvchiga ko'rinadi.
 const GROUPS = [
-  { id: "real", title: () => t("ms.kind.real", "Haqiqiy imtihonda tushgan testlar"), chip: () => t("ms.kind.realShort", "Haqiqiy imtihon"),
+  { id: "real", title: () => t("ms.kind.real", "Haqiqiy imtihon savollari"), chip: () => t("ms.kind.realShort", "Haqiqiy imtihon"),
     lead: () => t("ms.kind.realLead", "Milliy sertifikat imtihonlarida tushgan savollar, o‘tkazilgan sanasi bilan.") },
   { id: "expert", title: () => t("ms.kind.expert", "Mutaxassislar tomonidan tayyorlangan testlar"), chip: () => t("ms.kind.expertShort", "Mutaxassislar testlari"),
-    lead: () => t("ms.kind.expertLead", "Imtihon formatida tuzilgan mashq testlari.") },
+    lead: () => t("ms.kind.expertLead", "Milliy sertifikat to‘plamidagi va imtihon formatida tuzilgan boshqa mock testlar.") },
   { id: "archive", title: () => t("ms.kind.archive", "Arxivdagi testlaringiz"), chip: () => t("ms.kind.archiveShort", "Arxiv"),
     lead: () => t("ms.kind.archiveLead", "Bu testlar katalogdan olingan, natijalaringiz saqlangan.") },
 ];
@@ -225,7 +233,7 @@ async function init() {
         }),
         fetchOverlay(entry.file),
       ]);
-      return { ...applyOverlay(test, overlay), kind: testKind({ kind: entry.kind, sourceVariant: test.sourceVariant }), hidden: entry.hidden === true };
+      return { ...applyOverlay(test, overlay), exam: examDate(test.sourceVariant), kind: testKind({ kind: entry.kind, sourceVariant: test.sourceVariant }), hidden: entry.hidden === true };
     }));
     results.filter((r) => r.status === "rejected").forEach((r) => console.error("Test yuklanmadi:", r.reason));
     state.tests = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
@@ -245,6 +253,7 @@ async function init() {
     state.practice = settings.practiceTests || [];
     state.sessions = sessions;
     state.myAttempts = mine;
+    state.tests.forEach((x) => { x.exam = x.kind === "real" ? x.exam || examDate(x.sourceVariant) : null; });
     state.tests = state.tests.filter((x) => !x.hidden || sessionInfo(x) || attemptStatus(x));
   } catch (error) {
     console.error("Mock testlar katalogini yuklab bo‘lmadi:", error);
@@ -252,8 +261,9 @@ async function init() {
     return;
   }
 
-  const rank = (tt) => { const k = sessionInfo(tt)?.kind; return k === "open" ? 0 : k === "pending" || k === "published" ? 1 : k === "upcoming" ? 2 : state.practice.includes(tt.id) ? 3 : 4; };
-  state.tests.sort((a, b) => rank(a) - rank(b) || (a.number || 0) - (b.number || 0));
+  // Ochiq yoki natijasi kutilayotgan sessiya birinchi; qolgani: haqiqiy imtihonlar — sanasi bo'yicha (yangisi oldin), boshqalar — raqami bo'yicha.
+  const rank = (x) => (["open", "pending"].includes(sessionInfo(x)?.kind) ? 0 : 1);
+  state.tests.sort((a, b) => rank(a) - rank(b) || (b.exam?.sort || 0) - (a.exam?.sort || 0) || (a.number || 0) - (b.number || 0));
   const list = $("[data-mock-groups]");
   renderGroups();
   list.removeAttribute("aria-busy");

@@ -109,9 +109,9 @@ const oldState = { schemaVersion: 1, testId: "mock-test-2", attemptId: "old-atte
   ok("Katalog: Mock №2 — eski natija saqlangan (Yakunlangan)", /Yakunlangan/.test(await card(2)) && /Natijani ko/.test(await card(2)));
   const nums = (g) => page.$$eval(`[data-mock-group="${g}"] .of-mock__num`, (l) => l.map((x) => Number(x.textContent.match(/\d+/)[0])).sort((a, b) => a - b));
   const real = await nums("real"), expert = await nums("expert"), archive = await nums("archive");
-  ok("Katalog: haqiqiy imtihon testlari — №12, 14, 15", String(real) === "12,14,15", String(real));
-  ok("Katalog: mutaxassislar testlari — №6 va №11 siz", String(expert) === "1,2,3,4,5,7,8,9,10,13", String(expert));
-  ok("Katalog: arxivda faqat sessiyasi/natijasi bor yashirin test (№6)", String(archive) === "6", String(archive));
+  ok("Katalog: haqiqiy imtihon testlari — sana bo‘yicha (№14, 15)", String(real) === "14,15", String(real));
+  ok("Katalog: mutaxassislar testlari — to‘plam №1–10, keyin №13", String([...expert].sort((a, b) => a - b)) === "1,2,3,4,5,6,7,8,9,10,13", String(expert));
+  ok("Katalog: arxivda sessiyasi/natijasi yo‘q yashirin testlar (№11, 12) ko‘rinmaydi", String(archive) === "", String(archive));
   await page.click('[data-group-chip="real"]');
   ok("Katalog: tur filtri", String(await page.$$eval("[data-mock-group]:not([hidden])", (l) => l.map((x) => x.dataset.mockGroup))) === "real");
   await page.click('[data-group-chip="all"]');

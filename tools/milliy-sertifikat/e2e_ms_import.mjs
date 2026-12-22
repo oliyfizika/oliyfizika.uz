@@ -79,6 +79,14 @@ async function ctxFor(uid, when = T0) {
   ok("Meta: draft holida", d[`msMockTests/${TID}`].draft === true);
   ok("Admin: tanlov ro‘yxatida Mock №16 (import, draft)", /Mock №16 .*\(import, draft\)/.test(await page.textContent("#msTest")));
   ok("Erkin mashq ro‘yxatida import qilingan mock yo‘q", !(await page.$('[data-practice] input[value="mock-test-16"]')));
+  // haqiqiy imtihon testini sessiyasiz katalogga chiqarish
+  await post("__mock/seed", { docs: { "msMockTests/mock-test-26": { number: 26, title: "Fizika Mock Test №26", sourceVariant: "Haqiqiy imtihon: 13.05.2025, 1-smena", durationMinutes: 180, questionCount: 45, mcqCount: 35, itemCount: 55, source: "import", reviewOpen: false, draft: true } } });
+  await page.reload();
+  await page.click("[data-publish-real]");
+  await page.click(".of-modal__actions .of-btn >> nth=0");
+  await page.waitForSelector("[data-publish-real]", { state: "detached", timeout: 10000 });
+  const pub = await dump("msMockTests/");
+  ok("Haqiqiy imtihon drafti katalogga chiqarildi, boshqa draft o‘zgarmadi", pub["msMockTests/mock-test-26"].draft === false && pub[`msMockTests/${TID}`].draft === true);
   ok("Admin sahifasida JS xatosi yo‘q", page.errs.length === 0, page.errs.join(" | "));
   await ctx.close();
 }
@@ -89,6 +97,7 @@ async function ctxFor(uid, when = T0) {
   await page.goto(B + "milliy-sertifikat/mock-testlar/");
   await page.waitForSelector("[data-mock-list]:not([aria-busy])", { timeout: 20000 });
   const c16 = await page.evaluate(() => [...document.querySelectorAll("[data-mock-list] article")].find((a) => a.textContent.includes("№16"))?.innerText || "");
+  ok("Katalog: haqiqiy imtihon testi sanasi bilan nomlangan", /13\.05\.2025 imtihoni, 1-smena/.test(await page.textContent("[data-mock-group=real]")));
   ok("Katalog: draft Mock №16 ko‘rinmaydi", c16 === "", c16.replace(/\s+/g, " ").slice(0, 100));
   await page.goto(B + `milliy-sertifikat/mock-testlar/test.html?id=${TID}`);
   await page.waitForSelector("#messageScreen:not([hidden])", { timeout: 15000 });

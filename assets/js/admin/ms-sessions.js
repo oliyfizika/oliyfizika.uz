@@ -77,7 +77,7 @@ async function loadTests() {
   tests = list.sort((a, b) => a.number - b.number);
   // Yangi sessiya uchun: turlar bo'yicha guruhlangan; katalogdan yashirilgan takror testlar taklif qilinmaydi
   const option = (t) => `<option value="${esc(t.id)}">Mock №${esc(t.number)} — ${esc(t.title)}${t.kind === "real" && t.meta?.sourceVariant ? ` • ${esc(t.meta.sourceVariant)}` : ""}${t.imported ? (t.meta?.draft ? " (import, draft)" : " (import)") : ""}</option>`;
-  $("#msTest").innerHTML = [["real", "Haqiqiy imtihonda tushgan testlar"], ["expert", "Mutaxassislar tomonidan tayyorlangan testlar"]].map(([kind, label]) => {
+  $("#msTest").innerHTML = [["real", "Haqiqiy imtihon savollari"], ["expert", "Mutaxassislar tomonidan tayyorlangan testlar"]].map(([kind, label]) => {
     const group = tests.filter((t) => t.kind === kind && !t.hidden);
     return group.length ? `<optgroup label="${esc(label)}">${group.map(option).join("")}</optgroup>` : "";
   }).join("");
@@ -490,10 +490,39 @@ let bundles = [];
 function renderImported(list) {
   const el = $("[data-imported]");
   if (!el) return;
+  const drafts = list.filter((m) => m.draft && testKind(m) === "real");
+  const publish = drafts.length ? `<button class="of-btn of-btn--soft" type="button" data-publish-real>Haqiqiy imtihon testlarini katalogga chiqarish (${drafts.length})</button>` : "";
   el.innerHTML = list.length
-    ? list.sort((a, b) => a.number - b.number).map((m) => `<span class="of-admin-chip">Mock №${esc(m.number)} • ${esc(m.questionCount)} savol • ${esc(m.figureCount || 0)} rasm${m.reviewOpen ? " • javoblar ochiq" : ""}${m.draft ? ' • <b>draft</b>' : ""}</span>`).join("")
+    ? list.sort((a, b) => a.number - b.number).map((m) => `<span class="of-admin-chip">Mock №${esc(m.number)} • ${esc(m.questionCount)} savol • ${esc(m.figureCount || 0)} rasm${m.reviewOpen ? " • javoblar ochiq" : ""}${m.draft ? ' • <b>draft</b>' : ""}</span>`).join("") + publish
     : '<span class="of-muted">Hozircha import qilingan mock yo‘q.</span>';
 }
+
+/** Draft haqiqiy imtihon testlarini katalogda ko'rsatish: faqat draft belgisi olinadi, savollar sessiya ochilguncha yopiq qoladi. */
+$("[data-imported]")?.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-publish-real]");
+  if (!btn) return;
+  const list = tests.filter((x) => x.imported && x.meta?.draft && x.kind === "real");
+  const nums = list.map((x) => `№${x.number}`).join(", ");
+  const ok = await confirmAction({
+    title: `${list.length} ta test katalogga chiqarilsinmi?`,
+    text: `Mock ${nums} «Haqiqiy imtihon savollari» bo‘limida «Yopiq» holatida ko‘rinadi. Savollari faqat siz sessiya ochganda yechiladi.`,
+    confirmLabel: "Katalogga chiqarish",
+  });
+  if (!ok) return;
+  btn.disabled = true;
+  try {
+    const batch = fs.writeBatch(db);
+    list.forEach((x) => batch.update(fs.doc(db, "msMockTests", x.id), { draft: false, updatedAt: fs.serverTimestamp() }));
+    const au = auditEntry(fb, sessionState, { action: "ms-test-publish", section: "milliy-sertifikat", summary: `Mock ${nums} katalogga chiqarildi`, details: { testIds: list.map((x) => x.id).join(",").slice(0, 300) } });
+    batch.set(au.ref, au.data);
+    await batch.commit();
+    toast("Katalogga chiqarildi");
+    await loadTests();
+  } catch (error) {
+    btn.disabled = false;
+    toast(errorText(error, "Katalogga chiqarib bo‘lmadi"));
+  }
+});
 
 function validBundle(d) {
   if (d?.format !== "oliyfizika-ms-mock-import" || !Array.isArray(d.ops) || !/^mock-test-\d{1,3}$/.test(d.testId)) return "format";

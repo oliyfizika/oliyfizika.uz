@@ -35,9 +35,9 @@ mock-testlar/
 
 ### Test turlari
 
-Katalog ikki turga bo'lingan (`js/test-kind.js`): `"kind": "real"` — haqiqiy imtihonda tushgan testlar, `"kind": "expert"` —
+Katalog ikki turga bo'lingan (`js/test-kind.js`): `"kind": "real"` — haqiqiy imtihon savollari (kartochka nomi va tartibi `sourceVariant` dagi sanadan olinadi), `"kind": "expert"` —
 mutaxassislar tomonidan tayyorlangan testlar. Bitta test ikkala turda bo'lmasligi kerak. `"hidden": true` — katalogdan olingan
-takror test (№6 = №12, №11 = №2): fayllar va natijalar saqlanadi, kartochka faqat shu testda natijasi bor foydalanuvchiga «Arxiv»da
+takror test (№12 = №6, №11 = №2; №1–10 — «Milliy sertifikat to‘plami»dagi testlar): fayllar va natijalar saqlanadi, kartochka faqat shu testda natijasi bor foydalanuvchiga «Arxiv»da
 ko'rinadi. Admin import qilgan testda tur `sourceVariant` dan olinadi: «Haqiqiy imtihon: 12.10.2024» kabi boshlansa — `real`.
 
 JS kodiga tegish shart emas. Savollar soni, bandlar va vaqt kartochkada avtomatik hisoblanadi.
