@@ -107,5 +107,6 @@ test("Milliy sertifikat tugmasi: /start va /milliy bo'lim sahifasini ilovada och
   assert.equal(welcome[0][0].web_app.url, url);
   assert.equal(welcome[1][0].web_app.url, "https://oliyfizika.uz/");
   assert.equal(welcome[2][0].callback_data, "pl");
+  assert.deepEqual([welcome[0][0].style, welcome[1][0].style], ["success", "primary"]);
   assert.equal(milliy[0][0].web_app.url, url);
 });

@@ -49,9 +49,10 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     try { return await promise; } catch (error) { logger.warn(`[bot] ${label}:`, error.message); return null; }
   }
 
-  const openAppMarkup = (text = "OliyFizika.uz ni ochish") => ({ inline_keyboard: [[{ text, web_app: { url: SITE_URL } }]] });
+  // Tugma rangi (Bot API `style`): success — yashil, primary — ko‘k, danger — qizil. Eski ilovalarda oddiy ko‘rinadi.
+  const openAppMarkup = (text = "OliyFizika.uz ni ochish") => ({ inline_keyboard: [[{ text, style: "primary", web_app: { url: SITE_URL } }]] });
   // Milliy sertifikat bo‘limi (3 ta tugmali sahifa) to‘g‘ridan-to‘g‘ri ochiladi
-  const msRow = [{ text: "🏅 Milliy sertifikat testlari", web_app: { url: MS_URL } }];
+  const msRow = [{ text: "🏅 Milliy sertifikat testlari", style: "success", web_app: { url: MS_URL } }];
   const say = (chatId, text, extra = {}) => api("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra });
 
   async function settings() {
@@ -96,7 +97,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     await say(chatId,
       `Telegram’ingiz shu hisobga ulansinmi?\n<b>${who}</b>${note}\n\nBu so‘rovni saytda o‘zingiz boshlagan bo‘lsangizgina tasdiqlang.`,
       { reply_markup: { inline_keyboard: [[
-        { text: "✅ Ha, ulash", callback_data: `lk:${code}` },
+        { text: "✅ Ha, ulash", style: "success", callback_data: `lk:${code}` },
         { text: "Bekor qilish", callback_data: "lx" },
       ]] } });
   }
@@ -134,6 +135,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     await say(chatId, "<b>Ruxsat olish.</b> Nima uchun to‘lamoqchi ekaningizni tanlang:", {
       reply_markup: { inline_keyboard: items.map((p) => [{
         text: `${p.title} — ${formatPrice(p.price)}, ${durationText(p.durationDays)}`.slice(0, 60),
+        style: "success",
         callback_data: `pp:${p.id}`,
       }]) },
     });
@@ -243,8 +245,8 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
         caption: adminCaption(req),
         parse_mode: "HTML",
         reply_markup: { inline_keyboard: [[
-          { text: "✅ Ruxsat berish", callback_data: `ap:${ref.id}` },
-          { text: "❌ Rad etish", callback_data: `rj:${ref.id}` },
+          { text: "✅ Ruxsat berish", style: "success", callback_data: `ap:${ref.id}` },
+          { text: "❌ Rad etish", style: "danger", callback_data: `rj:${ref.id}` },
         ]] },
       }), "admin xabari");
       if (sent) adminMessages.push({ chatId: admin.telegramId, messageId: sent.message_id });
