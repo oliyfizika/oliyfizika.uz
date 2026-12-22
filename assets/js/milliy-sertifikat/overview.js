@@ -15,7 +15,7 @@ async function renderSummary() {
     const res = await fetch(new URL("mock-testlar/data/tests.json", location.href), { cache: "no-cache" });
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
-    const list = Array.isArray(data?.tests) ? data.tests : [];
+    const list = Array.isArray(data?.tests) ? data.tests.filter((x) => x.hidden !== true) : [];
     if (!list.length) { box.textContent = t("ms.summary.none", "Hozircha interaktiv testlar yo‘q."); return; }
     box.textContent = t("ms.summary.count", `${list.length} ta interaktiv mock test mavjud. Natijalar va javoblaringiz shu qurilmada saqlanadi.`, { n: list.length });
     const facts = document.querySelector("[data-solve-facts]");

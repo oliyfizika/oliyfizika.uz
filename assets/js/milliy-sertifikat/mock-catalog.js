@@ -21,6 +21,7 @@ import { fetchOverlay, applyOverlay } from "../../../milliy-sertifikat/mock-test
 import { t } from "../core/i18n.js";
 import * as ss from "../../../milliy-sertifikat/mock-testlar/js/session-service.js";
 import { listImportedTests } from "../../../milliy-sertifikat/mock-testlar/js/remote-test.js";
+import { testKind } from "../../../milliy-sertifikat/mock-testlar/js/test-kind.js";
 
 const BASE = new URL("../../../milliy-sertifikat/mock-testlar/", import.meta.url);
 const resolve = (p) => new URL(p, BASE).href;
@@ -29,7 +30,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (t) => String(t || "").toLowerCase().replace(/[‘’ʻʼ`´']/g, "'").replace(/№/g, " ").replace(/\s+/g, " ").trim();
 
-const state = { tests: [], uid: null, query: "", sessions: [], practice: [], myAttempts: [] };
+const state = { tests: [], uid: null, query: "", group: "all", sessions: [], practice: [], myAttempts: [] };
 
 const fmtDate = (ms) => ss.fmtTashkent(ms, { year: false });
 const comma = (v) => (Number.isFinite(Number(v)) ? String(Math.round(Number(v) * 100) / 100).replace(".", ",") : "—");
@@ -115,22 +116,60 @@ function card(test) {
     </li>`;
 }
 
+// Guruhlar tartibi: haqiqiy imtihon testlari → mutaxassislar testlari → arxiv.
+// Arxiv — katalogdan yashirilgan (takror) testlar; faqat shu testda natijasi yoki sessiyasi bor foydalanuvchiga ko'rinadi.
+const GROUPS = [
+  { id: "real", title: () => t("ms.kind.real", "Haqiqiy imtihonda tushgan testlar"), chip: () => t("ms.kind.realShort", "Haqiqiy imtihon"),
+    lead: () => t("ms.kind.realLead", "Milliy sertifikat imtihonlarida tushgan savollar, o‘tkazilgan sanasi bilan.") },
+  { id: "expert", title: () => t("ms.kind.expert", "Mutaxassislar tomonidan tayyorlangan testlar"), chip: () => t("ms.kind.expertShort", "Mutaxassislar testlari"),
+    lead: () => t("ms.kind.expertLead", "Imtihon formatida tuzilgan mashq testlari.") },
+  { id: "archive", title: () => t("ms.kind.archive", "Arxivdagi testlaringiz"), chip: () => t("ms.kind.archiveShort", "Arxiv"),
+    lead: () => t("ms.kind.archiveLead", "Bu testlar katalogdan olingan, natijalaringiz saqlangan.") },
+];
+const groupOf = (test) => (test.hidden ? "archive" : test.kind);
+
+function renderGroups() {
+  const groups = GROUPS.map((g) => ({ ...g, tests: state.tests.filter((x) => groupOf(x) === g.id) })).filter((g) => g.tests.length);
+  const chips = [{ id: "all", label: t("ms.kind.all", "Hammasi"), n: state.tests.length }, ...groups.map((g) => ({ id: g.id, label: g.chip(), n: g.tests.length }))];
+  $("[data-mock-groups]").innerHTML = `
+    <div class="of-chips of-mock-chips" role="group" aria-label="${esc(t("ms.kind.filter", "Test turi"))}">
+      ${chips.map((c) => `<button type="button" class="of-chip" data-group-chip="${c.id}" aria-pressed="${c.id === state.group}">${esc(c.label)} <small>${c.n}</small></button>`).join("")}
+    </div>
+    ${groups.map((g) => `
+    <section class="of-mock-group" data-mock-group="${g.id}" aria-labelledby="mockGroup-${g.id}">
+      <h2 class="of-mock-group__title" id="mockGroup-${g.id}">${esc(g.title())}</h2>
+      <p class="of-mock-group__lead">${esc(g.lead())}</p>
+      <ul class="of-mock-grid" data-mock-list>${g.tests.map(card).join("")}</ul>
+    </section>`).join("")}`;
+  $$("[data-group-chip]").forEach((b) => b.addEventListener("click", () => {
+    state.group = b.dataset.groupChip;
+    $$("[data-group-chip]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    applyFilter();
+  }));
+}
+
 function applyFilter() {
   let visible = 0;
-  $$("[data-mock-list] > li").forEach((li) => {
-    const ok = !state.query || norm(li.dataset.searchText).includes(state.query);
-    li.hidden = !ok;
-    if (ok) visible++;
+  $$("[data-mock-group]").forEach((group) => {
+    const inGroup = state.group === "all" || group.dataset.mockGroup === state.group;
+    let shown = 0;
+    $$("[data-mock-list] > li", group).forEach((li) => {
+      const ok = inGroup && (!state.query || norm(li.dataset.searchText).includes(state.query));
+      li.hidden = !ok;
+      if (ok) shown++;
+    });
+    group.hidden = !shown;
+    visible += shown;
   });
   const total = state.tests.length;
   $("[data-mock-count]").textContent = visible === total ? t("ms.cat.count", `${total} ta test`, { n: total }) : t("ms.cat.countOf", `${visible} / ${total} ta test`, { a: visible, b: total });
-  let note = $("[data-mock-list] + .of-search-empty");
+  let note = $("[data-mock-groups] > .of-search-empty");
   if (!visible) {
     if (!note) {
       note = document.createElement("p");
       note.className = "of-search-empty of-subtle";
       note.setAttribute("role", "status");
-      $("[data-mock-list]").after(note);
+      $("[data-mock-groups]").append(note);
     }
     note.textContent = t("ms.cat.empty", "Qidiruv bo‘yicha mock test topilmadi.");
   } else note?.remove();
@@ -148,8 +187,8 @@ function setupSearch() {
 }
 
 function showError(text, { offer = false } = {}) {
-  const list = $("[data-mock-list]");
-  list.outerHTML = `<div class="of-alert of-alert--error" role="alert">${icon("alert")}<span>${esc(text)}</span><span data-offer-slot></span></div>`;
+  const list = $("[data-mock-groups]");
+  list.innerHTML = `<div class="of-alert of-alert--error" role="alert">${icon("alert")}<span>${esc(text)}</span><span data-offer-slot></span></div>`;
   // «Ruxsat yo'q» holatida — to'lov oynasi tugmasi (ruxsat tekshiruvining o'zi o'zgarmaydi).
   if (offer) import("../payments/access-offer.js").then((m) => m.mountAccessOfferButton($("[data-offer-slot]"), { grants: "mockTestsAccess" })).catch(() => {});
 }
@@ -185,16 +224,16 @@ async function init() {
         }),
         fetchOverlay(entry.file),
       ]);
-      return applyOverlay(test, overlay);
+      return { ...applyOverlay(test, overlay), kind: testKind({ kind: entry.kind, sourceVariant: test.sourceVariant }), hidden: entry.hidden === true };
     }));
     results.filter((r) => r.status === "rejected").forEach((r) => console.error("Test yuklanmadi:", r.reason));
     state.tests = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
     const imported = await listImportedTests();
     imported.forEach((m) => {
       const t = { id: m.id, number: m.number, title: m.title, sourceVariant: m.sourceVariant || null, subtitle: m.subtitle || "", durationMinutes: m.durationMinutes,
-        questionCount: m.questionCount, mcqCount: m.mcqCount, itemCount: m.itemCount, imported: true };
+        questionCount: m.questionCount, mcqCount: m.mcqCount, itemCount: m.itemCount, imported: true, kind: testKind(m) };
       const i = state.tests.findIndex((x) => x.id === m.id);
-      if (i >= 0) state.tests[i] = t; else state.tests.push(t);
+      if (i >= 0) state.tests[i] = { ...t, kind: state.tests[i].kind, hidden: state.tests[i].hidden }; else state.tests.push(t);
     });
     state.tests.sort((a, b) => (a.number || 0) - (b.number || 0));
     const [settings, sessions, mine] = await Promise.all([
@@ -205,6 +244,7 @@ async function init() {
     state.practice = settings.practiceTests || [];
     state.sessions = sessions;
     state.myAttempts = mine;
+    state.tests = state.tests.filter((x) => !x.hidden || sessionInfo(x) || attemptStatus(x));
   } catch (error) {
     console.error("Mock testlar katalogini yuklab bo‘lmadi:", error);
     showError(t("ms.cat.loadFail", "Testlarni yuklab bo‘lmadi. Sahifani yangilab ko‘ring."));
@@ -213,12 +253,12 @@ async function init() {
 
   const rank = (tt) => { const k = sessionInfo(tt)?.kind; return k === "open" ? 0 : k === "pending" || k === "published" ? 1 : k === "upcoming" ? 2 : state.practice.includes(tt.id) ? 3 : 4; };
   state.tests.sort((a, b) => rank(a) - rank(b) || (a.number || 0) - (b.number || 0));
-  const list = $("[data-mock-list]");
-  list.innerHTML = state.tests.map(card).join("");
+  const list = $("[data-mock-groups]");
+  renderGroups();
   list.removeAttribute("aria-busy");
   if (!state.uid) bindProtectedLinks(list, "a[data-mock-start]");
   applyFilter();
-  revealOnScroll(list.children, { maxIndex: 6 });
+  $$("[data-mock-list]", list).forEach((ul) => revealOnScroll(ul.children, { maxIndex: 6 }));
 }
 
 init();
