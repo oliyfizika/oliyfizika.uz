@@ -428,12 +428,19 @@ service cloud.firestore {
     //   msMockSettings/config            — practiceTests: erkin (mashq) rejimida ochiq mocklar ro'yxati. O'qish — hamma.
     //   msMockSessions/{sessionId}       — admin ochgan sessiya: testId, opensAt..closesAt, durationMinutes, status
     //                                      ('scheduled' → 'finalized'). O'qish — hamma (katalog), yozish — 'milliy-sertifikat' admini.
-    //   msMockAttempts/{sessionId}__{uid} — ishtirokchining xom javoblari. Egasi: START faqat oyna ichida (server vaqti),
+    //   msMockAttempts/{sessionId}__{uid} — ishtirokchining xom javoblari. Egasi: START faqat mockTestsAccess bilan va oyna ichida (server vaqti),
     //                                      javoblarni faqat in_progress va startedAt + durationMinutes + 5 daqiqa ichida yozadi,
     //                                      submitted ga o'tkazadi. Natija (result) — FAQAT admin yozadi ('published').
     //                                      Egasi o'z urinishini o'qiydi; ro'yxat — admin yoki o'z uid filtri bilan.
     //   msMockCertificates/{certNo}      — e'lon qilingan sertifikat (QR orqali tekshirish): get — hamma, list/yozish — admin.
     //   msMockProfiles/{uid}             — sertifikat uchun rasm (JPEG data URL, ≤ 350 KB) va otasining ismi: egasi + admin.
+    // KIRISH: mock yechish faqat ruxsati borlarga — users/{uid}.mockTestsAccess == true yoki 'milliy-sertifikat' admini.
+    //   Boshlangan urinishni yakunlash, o'z urinishi/natijasini o'qish va e'lon qilingan tahlil (reviewOpen) bunga bog'liq emas.
+    function msCanTake() {
+      return canManage('milliy-sertifikat')
+        || (signedIn() && get(userPath(request.auth.uid)).data.get('mockTestsAccess', false) == true);
+    }
+
     function msSession(sid) {
       return get(/databases/$(database)/documents/msMockSessions/$(sid)).data;
     }
@@ -466,7 +473,7 @@ service cloud.firestore {
 
     // Admin import qilgan mocklar (tools/milliy-sertifikat/build_mock_import.py → admin «Mock testni import qilish»).
     //   msMockTests/{id} — meta (hamma o'qiydi). openFrom..openUntil — sessiya oynasi (admin sessiya ochganda yoziladi),
-    //   reviewOpen — natija e'lon qilingach true. Savollar: admin | oyna ichida | reviewOpen. Kalit/yechimlar: admin | reviewOpen.
+    //   reviewOpen — natija e'lon qilingach true. Savollar: admin | oyna ichida (mockTestsAccess bilan) | reviewOpen. Kalit/yechimlar: admin | reviewOpen.
     function msTest(tid) {
       return get(/databases/$(database)/documents/msMockTests/$(tid)).data;
     }
@@ -474,7 +481,7 @@ service cloud.firestore {
     function msContentOpen(tid) {
       return canManage('milliy-sertifikat') || (signedIn() && (
         msTest(tid).get('reviewOpen', false) == true
-        || (msTest(tid).get('openFrom', null) is timestamp && msTest(tid).get('openUntil', null) is timestamp
+        || (msCanTake() && msTest(tid).get('openFrom', null) is timestamp && msTest(tid).get('openUntil', null) is timestamp
             && request.time >= msTest(tid).openFrom && request.time <= msTest(tid).openUntil)));
     }
 
@@ -565,7 +572,7 @@ service cloud.firestore {
     }
 
     match /msMockAttempts/{attemptId} {
-      allow create: if signedIn() && attemptId == request.resource.data.sessionId + '__' + request.auth.uid
+      allow create: if signedIn() && msCanTake() && attemptId == request.resource.data.sessionId + '__' + request.auth.uid
         && validMsStart(request.resource.data, request.resource.data.sessionId);
       allow get: if canManage('milliy-sertifikat') || (signedIn() && resource.data.uid == request.auth.uid);
       allow list: if canManage('milliy-sertifikat') || (signedIn() && resource.data.uid == request.auth.uid);

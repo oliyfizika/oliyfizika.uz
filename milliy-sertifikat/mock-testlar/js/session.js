@@ -21,14 +21,16 @@ export function getSession() {
     });
     if (!user) return { user: null };
     let profile = null;
+    let profileError = false;
     try {
       const snap = await getDoc(doc(db, "users", user.uid));
       profile = snap.exists() ? snap.data() : null;
     } catch (error) {
+      profileError = true; // ruxsat noma'lum — "ruxsat yo'q" deb ko'rsatilmaydi (access-gate.js)
       console.error("Foydalanuvchi profilini o‘qib bo‘lmadi:", error);
     }
     const name = profile?.fullName?.trim() || user.displayName?.trim() || user.email || "Foydalanuvchi";
-    return { user, uid: user.uid, name, email: user.email || null, profile };
+    return { user, uid: user.uid, name, email: user.email || null, profile, profileError };
   })().catch((error) => {
     cached = null;
     throw error;

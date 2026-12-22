@@ -13,9 +13,10 @@ export const SITE = {
 export const CATALOG_URL = "data/tests.json";
 
 // Test yechish uchun saytga kirish har doim shart (ism profildan olinadi).
-// true bo'lsa, interaktiv testlar ham Firestore `users/{uid}.mockTestsAccess === true`
-// bo'lgan foydalanuvchilarga ochiladi (video/PDF tizimidagi bilan bir xil tekshiruv).
-export const REQUIRE_MOCK_ACCESS = false;
+// true: interaktiv testlar ham Firestore `users/{uid}.mockTestsAccess === true`
+// bo'lgan foydalanuvchilarga ochiladi (video/PDF tizimidagi bilan bir xil bayroq; firestore.rules → msCanTake()).
+// Ruxsatsiz foydalanuvchi faqat o'zi qatnashgan testlarning natijasini ko'radi.
+export const REQUIRE_MOCK_ACCESS = true;
 
 // Urinishlarni topshirish rejimi:
 //  "local" — natija brauzerda hisoblanadi va darhol ko'rsatiladi (hozirgi rejim).

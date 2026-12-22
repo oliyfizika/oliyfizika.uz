@@ -36,7 +36,7 @@ const TID = "mock-test-16";
 const T0 = new Date("2026-12-01T05:00:00Z"); // 10:00 Toshkent
 const docs = {
   "users/admin1": { fullName: "Admin Bir", role: "admin", email: "admin1@example.com" },
-  "users/uid1": { fullName: "Sarvar Amirov", firstName: "Sarvar", lastName: "Amirov", email: "uid1@example.com" },
+  "users/uid1": { fullName: "Sarvar Amirov", firstName: "Sarvar", lastName: "Amirov", email: "uid1@example.com", mockTestsAccess: true },
 };
 await post("__mock/reset", {});
 await post("__mock/clock", { iso: T0.toISOString() });
@@ -146,7 +146,7 @@ const answersFor = (n) => {
 const seed = {};
 [8, 15, 22, 30, 37, 44].forEach((n, j) => {
   const uid = `p${j + 1}`;
-  seed[`users/${uid}`] = { fullName: `Ishtirokchi ${j + 1}`, email: `${uid}@example.com` };
+  seed[`users/${uid}`] = { fullName: `Ishtirokchi ${j + 1}`, email: `${uid}@example.com`, mockTestsAccess: true };
   seed[`msMockAttempts/${SID}__${uid}`] = { uid, name: `Ishtirokchi ${j + 1}`, sessionId: SID, testId: TID, status: "submitted", startedAt: ts(T0), answers: answersFor(n) };
 });
 await post("__mock/seed", { docs: seed });

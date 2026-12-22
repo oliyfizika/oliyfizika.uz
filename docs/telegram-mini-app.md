@@ -79,3 +79,7 @@ clientga yopiq; mahsulotlar/rekvizitlarni faqat `kirish-huquqlari` bo‘limi adm
    **Diqqat:** webhook o‘rnatilgach, shu bot boshqa joyda (kompyuterdagi polling) ishlay olmaydi — eski funksiyali botga ulamang.
 4. Owner Mini App’ni **email bilan kirgan holda** bir marta ochadi (Telegram owner hisobiga bog‘lanadi; bot shu orqali tanib, chekni yuboradi).
 5. Admin → **To‘lovlar**: rekvizit (karta) va mahsulotlarni kiriting. Mahsulot: nom, narx, muddat (kun, 0 — muddatsiz), qaysi ruxsatni beradi.
+
+## Bot ma’lumotlari
+Tavsif («What can this bot do?»), profildagi qisqa ma’lumot va buyruqlar menyusi: `./functions/scripts/set-bot-info.sh`.
+Matnlar shu faylda tahrirlanadi, so‘ng skript qayta ishga tushiriladi. Rasm faqat BotFather’da (`/setuserpic`) almashadi.
