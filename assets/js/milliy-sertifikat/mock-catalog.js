@@ -30,7 +30,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (t) => String(t || "").toLowerCase().replace(/[‘’ʻʼ`´']/g, "'").replace(/№/g, " ").replace(/\s+/g, " ").trim();
 
-const state = { tests: [], uid: null, query: "", group: "all", sessions: [], practice: [], myAttempts: [] };
+const state = { tests: [], uid: null, query: "", group: new URLSearchParams(location.search).get("tur") || "all", sessions: [], practice: [], myAttempts: [] };
 
 const fmtDate = (ms) => ss.fmtTashkent(ms, { year: false });
 const comma = (v) => (Number.isFinite(Number(v)) ? String(Math.round(Number(v) * 100) / 100).replace(".", ",") : "—");
@@ -130,6 +130,7 @@ const groupOf = (test) => (test.hidden ? "archive" : test.kind);
 
 function renderGroups() {
   const groups = GROUPS.map((g) => ({ ...g, tests: state.tests.filter((x) => groupOf(x) === g.id) })).filter((g) => g.tests.length);
+  if (!groups.some((g) => g.id === state.group)) state.group = "all";
   const chips = [{ id: "all", label: t("ms.kind.all", "Hammasi"), n: state.tests.length }, ...groups.map((g) => ({ id: g.id, label: g.chip(), n: g.tests.length }))];
   $("[data-mock-groups]").innerHTML = `
     <div class="of-chips of-mock-chips" role="group" aria-label="${esc(t("ms.kind.filter", "Test turi"))}">
