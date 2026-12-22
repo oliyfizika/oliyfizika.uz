@@ -133,6 +133,20 @@ for (const theme of ["light", "dark"]) {
   ok("tg_ hisob: sozlamalarda ham yo'riqnoma ochiladi", (await uidNow(page)) === "tg_222");
   await ctx.close();
 }
+// Botdagi «Milliy sertifikat testlari» tugmasi: bo'lim sahifasi to'g'ridan-to'g'ri ochiladi va kirish ishlaydi
+{
+  const { ctx, page, calls, errors } = await open({ width: 390, answer: () => [200, { status: "unlinked" }] });
+  await page.goto(`${B}milliy-sertifikat/milliy-sertifikat.html#tgWebAppData=x&tgWebAppVersion=8.0&tgWebAppPlatform=ios`);
+  await page.waitForFunction(() => document.documentElement.classList.contains("of-tg") && !location.hash);
+  await page.waitForSelector("[data-i18n='ms.kind.real']");
+  for (let i = 0; i < 20 && !calls.length; i++) await page.waitForTimeout(100);
+  ok("bo'lim sahifasi: Telegram orqali kirish chaqiriladi", calls[0]?.mode === "login");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(OUT, "tg-milliy.png") });
+  ok("bo'lim sahifasi: JS xato yo'q, yon tomonga chiqmaydi", !errors.length && (await overflow(page)) <= 0, errors.join("; "));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(failed ? `${failed} ta xato` : "Hammasi o'tdi");
 process.exit(failed ? 1 : 0);
