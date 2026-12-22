@@ -96,6 +96,10 @@ Menyu `/start` yoki istalgan matn yozilganda chiqadi.
 | Natija | admin yakunlagach, 5 daqiqa ichida, bir marta | ishtirokchining o‘ziga |
 | Ruxsat tugayapti | har kuni 10:00, 3 kun qolganda | muddatli ruxsati borlar |
 
+**E’lon (faqat owner).** `/elon` yoki `/start` dagi «📣 E’lon yuborish» → bitta xabar (matn, rasm, video, fayl) → ko‘rib chiqish → kimga → tasdiqlash.
+5 daqiqa ichida tarqatiladi, «To‘xtatish» bilan uziladi, oxirida hisobot keladi (`functions/bot-broadcast.js`, `botBroadcasts`, `botAdmin`).
+Oluvchilar: hisobini ulagan yoki botni ishga tushirgan hamma, eslatmani o‘chirgan va botni bloklaganlardan tashqari.
+
 Faqat Telegram’i hisobiga ulangan va botni ishga tushirgan odamlarga boradi. 23:00–07:00 da ovozsiz.
 Funksiyalar: `notifySessions` (har 5 daqiqa), `remindExpiry` (har kuni) — `functions/bot-notify.js`. Takrorlanmaslik: `botJobs`, `botNotifications`; sozlama: `botPrefs` (hammasi clientga yopiq).
 Sinov: `cd functions && npm test`.

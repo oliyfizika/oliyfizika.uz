@@ -40,6 +40,7 @@ function fakeDb() {
       const docs = [...store.entries()].filter(([p]) => p.startsWith(col + "/"))
         .filter(([, d]) => filters.every(([f, op, v]) => {
           if (op === "==") return d[f] === v;
+          if (op === "in") return v.includes(d[f]);
           const [a, b] = [d[f]?.toMillis?.(), v?.toMillis?.()];
           if (a === undefined || b === undefined) return false;
           return op === ">=" ? a >= b : op === ">" ? a > b : op === "<=" ? a <= b : false;
@@ -53,6 +54,7 @@ function fakeDb() {
     collection: (col) => ({
       doc: (id) => docRef(col, id || `auto${String(++seq).padStart(12, "0")}`),
       where: (f, op, v) => query(col, [[f, op, v]]),
+      get: () => query(col).get(),
     }),
     runTransaction: async (fn) => {
       const writes = [];

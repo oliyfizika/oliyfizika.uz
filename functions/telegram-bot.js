@@ -3,6 +3,8 @@
 // o'zida «Ruxsat berish / Rad etish» tugmasini bosadi, ruxsat muddat bilan ochiladi.
 //
 //   /milliy                  — Milliy sertifikat testlari sahifasini ilovada ochadigan tugma (/start xabarida ham bor)
+//   /dtm                     — DTM variantlari sahifasini ilovada ochadigan tugma (/start va «Testlar» da ham bor)
+//   /elon                    — hammaga e'lon, faqat owner (bot-broadcast.js)
 //   Pastdagi doimiy menyu     — Testlar, Natijalarim, Ruxsat olish, Yordam (MENU); nt:on / nt:off — eslatmalarni yoqish/o‘chirish
 //   Jadval bo‘yicha xabarlar  — bot-notify.js
 //   /start pay_<mahsulotId>  — mahsulot tanlanadi, rekvizit yuboriladi, chek kutiladi
@@ -26,10 +28,12 @@ const {
 } = require("./payments-core.js");
 const { isTelegramUid, parseLinkArg, maskEmail, findLinkCode, linkTelegram } = require("./telegram-link.js");
 
-const { sessionName, testUrl, resultLine, when, ms } = require("./bot-notify.js");
+const { createNotifier, sessionName, testUrl, resultLine, when, ms } = require("./bot-notify.js");
+const { createBroadcastUi, BROADCAST_BUTTON } = require("./bot-broadcast.js");
 
 const SITE_URL = "https://oliyfizika.uz/";
 const MS_URL = `${SITE_URL}milliy-sertifikat/milliy-sertifikat.html`;
+const DTM_URL = `${SITE_URL}dtm-variantlari/`;
 const DEFAULT_BOT = "Oliy_fizikaBot";
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PENDING_PER_USER = 3;
@@ -67,6 +71,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
   const openAppMarkup = (text = "OliyFizika.uz ni ochish") => ({ inline_keyboard: [[{ text, style: "primary", web_app: { url: SITE_URL } }]] });
   // Milliy sertifikat bo‘limi (3 ta tugmali sahifa) to‘g‘ridan-to‘g‘ri ochiladi
   const msRow = [{ text: "🏅 Milliy sertifikat testlari", style: "success", web_app: { url: MS_URL } }];
+  const dtmRow = [{ text: "🎯 DTM variantlari", style: "success", web_app: { url: DTM_URL } }];
   const say = (chatId, text, extra = {}) => api("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra });
 
   async function settings() {
@@ -75,7 +80,8 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
   }
 
   // ------------------------------------------------------------ foydalanuvchi
-  async function onWelcome(chatId) {
+  async function onWelcome(chatId, tgId) {
+    const owner = await ownerUid(tgId);
     await say(chatId,
       "Assalomu alaykum! <b>OliyFizika.uz</b> — fizika bo‘yicha darslar, testlar va milliy sertifikatga tayyorgarlik.",
       { reply_markup: MENU_MARKUP });
@@ -83,8 +89,10 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
       "Testlar va sayt shu yerning o‘zida, Telegram ichida ochiladi. Kerakli tugmani bosing.",
       { reply_markup: { inline_keyboard: [
         msRow,
+        dtmRow,
         ...openAppMarkup().inline_keyboard,
         [{ text: "Ruxsat olish (to‘lov)", callback_data: "pl" }],
+        ...(owner ? [BROADCAST_BUTTON] : []),
       ] } });
   }
 
@@ -102,6 +110,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     await say(chatId, lines.join("\n"), { reply_markup: { inline_keyboard: [
       ...open.map((s) => [{ text: `▶️ ${sessionName(s)}`.slice(0, 60), style: "success", web_app: { url: testUrl(s) } }]),
       msRow,
+      dtmRow,
       ...openAppMarkup("Boshqa testlar va darslar").inline_keyboard,
     ] } });
   }
@@ -137,7 +146,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
         "• <b>Natijalarim</b>: ball, daraja va o‘rningiz, yechimlar.\n" +
         "• <b>Ruxsat olish</b>: to‘lov va chek yuborish.\n" +
         "• Saytga Google yoki email bilan kirgan bo‘lsangiz, saytda <b>Sozlamalar → Telegram</b> orqali hisobingizni ulang.\n\n" +
-        `Eslatmalar: <b>${muted ? "o‘chirilgan" : "yoqilgan"}</b> (test ochilishi va yopilishi, ruxsat muddati). Natijalaringiz har doim yuboriladi.\n\n` +
+        `Eslatmalar: <b>${muted ? "o‘chirilgan" : "yoqilgan"}</b> (test ochilishi va yopilishi, ruxsat muddati, e’lonlar). Natijalaringiz har doim yuboriladi.\n\n` +
         `Savol bo‘lsa: ${SUPPORT}`,
       reply_markup: { inline_keyboard: [
         [muted ? { text: "🔔 Eslatmalarni yoqish", style: "success", callback_data: "nt:on" } : { text: "🔕 Eslatmalarni o‘chirish", callback_data: "nt:off" }],
@@ -387,6 +396,7 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
       await answer("");
       return onPayList(cb.message?.chat?.id || cb.from.id);
     }
+    if (await broadcast.onCallback(cb, answer)) return;
     if (cb.data === "nt:on" || cb.data === "nt:off") {
       const muted = cb.data === "nt:off";
       await db.collection("botPrefs").doc(String(cb.from.id)).set({ muted }, { merge: true });
@@ -438,6 +448,8 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
     }
   }
 
+  const broadcast = createBroadcastUi({ db, api, say, now, ownerUid, siteUrl: SITE_URL, recipients: createNotifier({ db, api, now, logger }).recipients });
+
   // ------------------------------------------------------------ kirish nuqtasi
   async function handleUpdate(update) {
     if (update?.callback_query) return onCallback(update.callback_query);
@@ -459,10 +471,14 @@ function createBot({ db, token, fetchImpl = fetch, now = () => Date.now(), logge
         await safe(db.collection("botPrefs").doc(String(m.from.id)).set({ blocked: false }, { merge: true }), "botPrefs");
         if (arg.startsWith("link_")) return onLinkStart(m.from, chatId, parseLinkArg(arg));
         const productId = parsePayArg(arg);
-        return productId ? onPayStart(m.from, chatId, productId) : onWelcome(chatId);
+        return productId ? onPayStart(m.from, chatId, productId) : onWelcome(chatId, m.from.id);
       }
-      return onWelcome(chatId);
+      if (command === "/dtm") return say(chatId, "<b>DTM variantlari</b>: har urinishda bo‘limlar bo‘yicha tasodifiy 25 ta savol, 50 ball.", { reply_markup: { inline_keyboard: [dtmRow] } });
+      if (command === "/elon" && await ownerUid(m.from.id)) return broadcast.begin(m.from, chatId);
+      if (command) return onWelcome(chatId, m.from.id);
     }
+    if (await broadcast.onMessage(m)) return;
+    if (typeof m.text === "string") return onWelcome(chatId, m.from.id);
     if (m.photo || m.document) return onReceipt(m.from, chatId, m);
   }
 

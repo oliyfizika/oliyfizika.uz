@@ -4,6 +4,7 @@
 //     open    — sessiya ochilganda: Mock Test Access bor (bot ulangan) foydalanuvchilar va owner'ga
 //     closing — yopilishiga 1 soat qolganda: hali boshlamaganlarga (3 soatdan qisqa sessiyada yuborilmaydi)
 //     results — admin natijani e'lon qilgach (24 soat ichida): har bir ishtirokchiga o'z bali, darajasi va o'rni
+//   runBroadcasts() — owner tasdiqlagan e'lonlar (bot-broadcast.js), har 5 daqiqada; katta ro'yxat bo'lib-bo'lib yuboriladi
 //   runExpiry()   — har kuni 10:00, ruxsat muddati 3 kun ichida tugaydiganlarga
 //
 // Takror yuborilmasligi uchun (faqat server o'qiydi/yozadi, Rules'da mos match yo'q — clientga yopiq):
@@ -16,6 +17,8 @@
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { ACCESS_FLAGS, DAY_MS, escapeHtml, formatDate } = require("./payments-core.js");
 
+const { broadcastMarkup } = require("./bot-broadcast.js");
+
 const SITE_URL = "https://oliyfizika.uz/";
 const MOCK_URL = `${SITE_URL}milliy-sertifikat/mock-testlar/`;
 const MIN = 60 * 1000;
@@ -25,6 +28,8 @@ const CLOSING_BEFORE_MS = HOUR;
 const CLOSING_MIN_LENGTH_MS = 3 * HOUR;
 const RESULT_WINDOW_MS = DAY_MS;
 const EXPIRY_BEFORE_MS = 3 * DAY_MS;
+const BROADCAST_RUN_MS = 4 * MIN; // keyingi 5 daqiqalik ishga tushishdan oldin to'xtab, o'sha yerdan davom etadi
+const BROADCAST_SAVE_EVERY = 20;
 const SEND_GAP_MS = 50; // Telegram chegarasi: sekundiga ~30 xabar
 const FLAG_LABEL = { mockTestsAccess: "Milliy sertifikat mock testlari", attestationAccess: "Attestatsiya testlari" };
 
@@ -53,7 +58,7 @@ function resultLine(r) {
 
 function createNotifier({ db, api, now = () => Date.now(), logger = console, sleep = (t) => new Promise((r) => setTimeout(r, t)) }) {
   /** Bir odamga bir marta. @returns {Promise<boolean>} yuborildimi */
-  async function sendOnce(key, tgId, body, { reminder }) {
+  async function sendOnce(key, tgId, body, { reminder, method = "sendMessage" }) {
     const prefsRef = db.collection("botPrefs").doc(String(tgId));
     const prefs = await prefsRef.get();
     if (prefs.exists && (prefs.get("blocked") || (reminder && prefs.get("muted")))) return false;
@@ -63,7 +68,7 @@ function createNotifier({ db, api, now = () => Date.now(), logger = console, sle
       if (error.code === 6) return false; // ALREADY_EXISTS
       throw error;
     }
-    const send = () => api("sendMessage", { chat_id: tgId, parse_mode: "HTML", disable_web_page_preview: true, disable_notification: isNight(now()), ...body });
+    const send = () => api(method, { chat_id: tgId, disable_notification: isNight(now()), ...(method === "sendMessage" ? { parse_mode: "HTML", disable_web_page_preview: true } : {}), ...body });
     try {
       try {
         await send();
@@ -99,6 +104,56 @@ function createNotifier({ db, api, now = () => Date.now(), logger = console, sle
       users.where("adminRole", "==", "owner").get(),
     ]);
     return [...new Map([...access.docs, ...owners.docs].map((d) => [d.id, d])).values()];
+  }
+
+  /** E'lon oluvchilar (telegram id'lar, tartiblangan): "all" — hisobini ulagan yoki botni ishga tushirgan hamma; "mock" — Mock Test ruxsati borlar.
+      Botni bloklagan va eslatmalarni o'chirganlar kirmaydi. */
+  async function recipients(audience) {
+    const prefs = await db.collection("botPrefs").get();
+    const off = new Set(prefs.docs.filter((d) => d.get("blocked") || d.get("muted")).map((d) => d.id));
+    let ids;
+    if (audience === "mock") {
+      ids = (await Promise.all((await testTakers()).map(linkedTelegram))).filter(Boolean).map(String);
+    } else {
+      ids = [...(await db.collection("telegramLinks").get()).docs, ...prefs.docs].map((d) => d.id);
+    }
+    return [...new Set(ids)].filter((id) => !off.has(id)).sort();
+  }
+
+  async function deliver(job) {
+    const stopAt = now() + BROADCAST_RUN_MS;
+    const ref = db.collection("botBroadcasts").doc(job.id);
+    let { sent = 0, failed = 0, cursor = "" } = job;
+    // Holat tranzaksiyada: owner «To'xtatish» ni bosgan bo'lsa, ustidan yozilmaydi.
+    const save = (patch) => db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!["queued", "sending"].includes(snap.get("status"))) return false;
+      tx.update(ref, { sent, failed, cursor, ...patch });
+      return true;
+    });
+    if (!(await save({ status: "sending" }))) return;
+    const body = { from_chat_id: job.fromChatId, message_id: job.messageId, reply_markup: broadcastMarkup(SITE_URL) };
+    let i = 0;
+    for (const id of (await recipients(job.audience)).filter((x) => x > cursor)) {
+      if (now() > stopAt) { await save({}); return; }
+      if (await sendOnce(`broadcast__${job.id}`, Number(id), body, { reminder: true, method: "copyMessage" })) sent += 1; else failed += 1;
+      cursor = id;
+      i += 1;
+      if (i % BROADCAST_SAVE_EVERY === 0 && !(await save({}))) return;
+    }
+    if (!(await save({ status: "done", doneAt: FieldValue.serverTimestamp() }))) return;
+    logger.info("[xabar] e'lon tugadi", { id: job.id, sent, failed });
+    await api("sendMessage", {
+      chat_id: job.createdBy, parse_mode: "HTML",
+      text: `📣 E’lon tarqatildi: <b>${sent}</b> kishiga yetdi${failed ? `, ${failed} kishiga yetmadi (botni ishga tushirmagan yoki bloklagan)` : ""}.`,
+    }).catch((error) => logger.warn("[xabar] hisobot:", error.message));
+  }
+
+  async function runBroadcasts() {
+    const snap = await db.collection("botBroadcasts").where("status", "in", ["queued", "sending"]).get();
+    // Bitta ishga tushishda bitta e'lon — vaqt chegarasidan oshmaslik uchun
+    const job = snap.docs[0];
+    if (job) await deliver({ ...job.data(), id: job.id });
   }
 
   /** Bosqich bir marta bajariladi; o'rtada uzilsa, keyingi safar qolganlarga davom etadi. */
@@ -216,7 +271,7 @@ function createNotifier({ db, api, now = () => Date.now(), logger = console, sle
     }
   }
 
-  return { runSessions, runExpiry };
+  return { runSessions, runBroadcasts, runExpiry, recipients };
 }
 
 module.exports = { createNotifier, sessionName, testUrl, resultLine, when, ms };
