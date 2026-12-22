@@ -241,7 +241,11 @@ function notifier() {
 
 exports.notifySessions = onSchedule(
   { region: "europe-west1", schedule: "every 5 minutes", timeZone: "Asia/Tashkent", secrets: [TELEGRAM_PAY_BOT_TOKEN], maxInstances: 1, timeoutSeconds: 540, memory: "256MiB" },
-  () => notifier().runSessions()
+  async () => {
+    const n = notifier();
+    await n.runSessions();
+    await n.runBroadcasts();
+  }
 );
 
 exports.remindExpiry = onSchedule(

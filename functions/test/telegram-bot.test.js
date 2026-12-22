@@ -106,8 +106,10 @@ test("Milliy sertifikat tugmasi: /start va /milliy bo'lim sahifasini ilovada och
   assert.equal(calls[0].reply_markup.keyboard.flat().length, 4);
   const [welcome, milliy] = calls.slice(1).map((c) => c.reply_markup.inline_keyboard);
   assert.equal(welcome[0][0].web_app.url, url);
-  assert.equal(welcome[1][0].web_app.url, "https://oliyfizika.uz/");
-  assert.equal(welcome[2][0].callback_data, "pl");
-  assert.deepEqual([welcome[0][0].style, welcome[1][0].style], ["success", "primary"]);
+  assert.equal(welcome[1][0].web_app.url, "https://oliyfizika.uz/dtm-variantlari/");
+  assert.equal(welcome[2][0].web_app.url, "https://oliyfizika.uz/");
+  assert.equal(welcome[3][0].callback_data, "pl");
+  assert.equal(welcome.length, 4);
+  assert.deepEqual([welcome[0][0].style, welcome[2][0].style], ["success", "primary"]);
   assert.equal(milliy[0][0].web_app.url, url);
 });
